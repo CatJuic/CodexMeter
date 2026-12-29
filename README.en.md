@@ -4,23 +4,23 @@
 
 See how much weekly Codex quota you have left in the Windows taskbar. Click the numbers to compare token usage across pinned conversations, or switch to a compact floating widget.
 
-[**Download for Windows x64 · English**](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.1/CodexMeter-v1.0.1-win-x64-en.zip) · [Illustrated guide](docs/en/guide.md) · [Changelog](CHANGELOG.en.md) · [Releases](https://github.com/CatJuic/CodexMeter/releases) · [License](LICENSE)
+[**Download for Windows x64 · English**](https://github.com/CatJuic/CodexMeter/releases/download/v1.1.0/CodexMeter-v1.1.0-win-x64-en.zip) · [Illustrated guide](docs/en/guide.md) · [Changelog](CHANGELOG.en.md) · [Releases](https://github.com/CatJuic/CodexMeter/releases) · [License](LICENSE)
 
 <p>
-  <img src="docs/en/taskbar.png" width="128" alt="Weekly quota left and total tokens in the taskbar">
+  <img src="docs/en/taskbar.png" width="116" alt="Weekly quota left and total tokens in the taskbar">
   &nbsp;&nbsp;
   <img src="docs/en/compact.png" width="240" alt="Compact desktop widget with a quota ring and total tokens">
 </p>
 
-**v1.0.1** fixes overlap with network speed meters during voice input and keeps the readings from jumping across the taskbar when space gets tight. [What changed and how to update](CHANGELOG.en.md)
+**v1.1.0** lets you place the meter beside Start or the system tray. It keeps the ring visible in tight spaces and closes the extra gap beside network speed widgets. [What changed and how to update](CHANGELOG.en.md)
 
 ## Get started
 
 1. On Windows 11 x64, sign in to the packaged Codex desktop app. Pin the conversations you want to track.
-2. Download **CodexMeter-v1.0.1-win-x64-en.zip**. Extract it to a permanent folder you can write to.
+2. Download **CodexMeter-v1.1.0-win-x64-en.zip**. Extract it to a permanent folder you can write to.
 3. Run **CodexMeter.exe**. Click the taskbar numbers for details or right-click for settings. If space is tight, look under the **∧** button next to the clock for the tray icon.
 
-No API key entry is required. This build is unsigned. Check the ZIP against the SHA-256 checksum on the [release page](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.1). The ZIP includes an offline guide.
+No API key entry is required. This build is unsigned. Check the ZIP against the SHA-256 checksum on the [release page](https://github.com/CatJuic/CodexMeter/releases/tag/v1.1.0). The ZIP includes an offline guide.
 
 ## What the numbers mean
 
@@ -39,6 +39,7 @@ Local counts refresh about every five seconds. Account quota refreshes about onc
 
 ## Make it yours
 
+- Right-click the readings. Under **Position**, choose **Left of Start** or **Left of tray**. The default is **Left of tray**. Your choice is saved.
 - Turn on **Start at sign-in** to start in the taskbar with no pop-up. It is off by default.
 - Turn off **Show usage in the taskbar** to use the floating widget. Drag the left half to move it, hover over the right half to expand, and click empty desktop space to collapse.
 - Pick one of six themes, reduce motion, or adjust the hide delay. To quit, right-click the tray icon and choose **Exit Codex Meter**.

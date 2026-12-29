@@ -545,7 +545,7 @@ class Data
             {
                 try
                 {
-                    p.StandardInput.WriteLine("{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"codex_meter\",\"version\":\"1.0.1\"}}}");
+                    p.StandardInput.WriteLine("{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"codex_meter\",\"version\":\"1.1.0\"}}}");
                     string line;
                     while ((line = p.StandardOutput.ReadLine()) != null)
                     {

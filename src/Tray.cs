@@ -32,6 +32,7 @@ partial class Meter
         {
             var a = File.ReadAllLines(file);
             stripMode = a.Length > 12 && bool.Parse(a[12]);
+            byStart = PreferStart(a);
         }
         catch
         {

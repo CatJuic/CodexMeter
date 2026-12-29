@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -24,24 +23,23 @@ partial class Meter
 
     readonly DispatcherTimer layoutTimer = new DispatcherTimer
     {
-        Interval = TimeSpan.FromMilliseconds(250)
+        Interval = TimeSpan.FromMilliseconds(160)
     };
     HwndSource tile;
     Border tileRoot;
     TextBlock tileWeekly, tileTotal, tileLabel, totalLabel;
     Grid tileGrid;
-    Canvas tileIcon;
+    Viewbox tileIcon;
     System.Windows.Shapes.Path tileArc;
     SolidColorBrush tileInk, tileAccent, tileMuted, tileHighlight;
     RectPx tileBounds;
     readonly System.Diagnostics.Stopwatch layoutClock = System.Diagnostics.Stopwatch.StartNew();
     StripLayout.Watch watch;
     StripLayout.Placement placement = new StripLayout.Placement();
-    StripLayout.Frame measured;
-    List<RectPx> buttons;
+    StripLayout.ButtonScan buttons;
     long scanAfter, retryAfter;
     int layoutVersion;
-    bool dockQueued;
+    bool dockQueued, byStart;
     bool lightBar;
     System.Windows.Forms.ToolStripMenuItem swapSurface;
     static bool LightTaskbar()
@@ -116,15 +114,15 @@ partial class Meter
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17) });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17) });
-        var logo = tileIcon = new Canvas
+        var logo = new Canvas { Width = 16, Height = 16 };
+        tileIcon = new Viewbox
         {
-            Width = 16,
-            Height = 16,
-            Margin = new Thickness(0, 0, 6, 0),
+            Child = logo,
+            Stretch = Stretch.Uniform,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Grid.SetRowSpan(logo, 2);
-        grid.Children.Add(logo);
+        Grid.SetRowSpan(tileIcon, 2);
+        grid.Children.Add(tileIcon);
         logo.Children.Add(new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Stroke = tileMuted, Opacity = .30, StrokeThickness = 1.8 });
         tileArc = new System.Windows.Shapes.Path
         {
@@ -138,7 +136,6 @@ partial class Meter
         tileLabel = TileLine(grid, 1, 0, tileMuted, false);
         Grid.SetColumnSpan((Viewbox)tileLabel.Parent, 2);
         totalLabel = TileLine(grid, 1, 1, tileMuted, false);
-        totalLabel.Text = Lang.Pick("累计", "Total");
         tileWeekly = TileLine(grid, 2, 0, tileInk, true);
         tileTotal = TileLine(grid, 2, 1, tileInk, true);
         tileRoot.MouseEnter += (s, e) =>
@@ -174,13 +171,23 @@ partial class Meter
 
     void SizeTile(double width)
     {
-        tileIcon.Visibility = width >= 106 ? Visibility.Visible : Visibility.Collapsed;
-        tileLabel.Text = width >= 81 ? Lang.Pick("周剩余", "Wk left") : Lang.Pick("周余", "Wk");
-        // Preserve both readings before giving up the right-hand gap.
-        bool labels = width >= 72;
+        // The ring remains visible at every supported width. Give the two
+        // right-aligned readings priority over long labels in narrow slots.
+        bool full = width >= 92;
+        bool medium = width >= 80;
+        bool labels = width >= 68;
+        tileRoot.Padding = new Thickness(full ? 2 : 1, 1, full ? 2 : 1, 1);
+        tileIcon.Width = tileIcon.Height = full ? 16 : medium ? 14 : labels ? 12 : 11;
+        tileIcon.Margin = new Thickness(0, 0, full ? 4 : labels ? 3 : 2, 0);
+        tileLabel.Text = full ? Lang.Pick("周剩余", "Wk left") : medium ? Lang.Pick("周余", "Wk") : Lang.Pick("周", "W");
+        totalLabel.Text = medium ? Lang.Pick("累计", "Total") : Lang.Pick("总", "T");
         tileLabel.Visibility = totalLabel.Visibility = labels ? Visibility.Visible : Visibility.Collapsed;
-        tileGrid.ColumnDefinitions[1].Width = new GridLength(labels ? 27 : 0);
-        ((Viewbox)tileWeekly.Parent).Margin = new Thickness(width >= 81 ? 12 : 0, 0, 0, 0);
+        int column = full ? 27 : medium ? 24 : labels ? 14 : 0;
+        int extra = full ? 11 : 0;
+        tileGrid.ColumnDefinitions[1].Width = new GridLength(column);
+        ((Viewbox)tileLabel.Parent).MaxWidth = Math.Max(0, column + extra - 2);
+        ((Viewbox)totalLabel.Parent).MaxWidth = Math.Max(0, column - 2);
+        ((Viewbox)tileWeekly.Parent).Margin = new Thickness(extra, 0, 0, 0);
     }
 
     void PaintTile()
@@ -259,7 +266,6 @@ partial class Meter
         layoutVersion++;
         if (watch != null) watch.Dispose();
         watch = null;
-        measured = null;
         buttons = null;
         placement = new StripLayout.Placement();
         scanAfter = retryAfter = 0;
@@ -275,13 +281,16 @@ partial class Meter
             var positions = await Task.Run(() => StripLayout.Buttons(start));
             if (version != layoutVersion || !UseStrip || quitting) return;
             // Do not lose valid button bounds if Explorer is still starting.
-            if (positions.Count == 0)
+            if (positions.Items.Count == 0 ||
+                (byStart && positions.Start.IsEmpty && buttons != null && !buttons.Start.IsEmpty && start.SameBar(buttons.Measured)))
             {
                 retryAfter = layoutClock.ElapsedMilliseconds + 600;
                 return;
             }
-            bool verify = !start.SameBar(measured) || start.Band != measured.Band;
-            measured = start;
+            var current = StripLayout.Capture(start.Shell);
+            if (current == null || !current.SameBar(start) || current.Band != start.Band)
+                return;
+            bool verify = buttons == null || !start.SameBar(buttons.Measured) || start.Band != buttons.Measured.Band;
             buttons = positions;
             // Recheck once after Explorer finishes its own button animation.
             scanAfter = layoutClock.ElapsedMilliseconds + (verify ? 350 : 10000);
@@ -318,8 +327,8 @@ partial class Meter
                 RemoveTile();
 
             long now = layoutClock.ElapsedMilliseconds;
-            bool ready = frame.SameBar(measured);
-            if (!measuring && now >= retryAfter && (!ready || frame.Band != measured.Band || now >= scanAfter))
+            bool ready = buttons != null && frame.SameBar(buttons.Measured);
+            if (!measuring && now >= retryAfter && (!ready || frame.Band != buttons.Measured.Band || now >= scanAfter))
                 MeasureButtons(frame);
             if (!ready)
             {
@@ -327,10 +336,9 @@ partial class Meter
                 return;
             }
 
-            var busy = frame.WithButtons(measured, buttons);
             var current = tile == null ? RectPx.Empty : StripLayout.Box(tile.Handle);
-            var next = placement.Next(frame, busy, current, now, motion);
-            var cadence = TimeSpan.FromMilliseconds(placement.Animating ? 16 : 250);
+            var next = placement.Next(frame, buttons, current, now, motion, byStart);
+            var cadence = TimeSpan.FromMilliseconds(placement.Tracking ? 16 : 160);
             if (layoutTimer.Interval != cadence) layoutTimer.Interval = cadence;
             if (next.IsEmpty)
             {
@@ -419,6 +427,91 @@ partial class Meter
         WatchDesktop();
         Refresh(false);
         CheckLeave();
+    }
+
+    // The first 13 entries belong to older versions. Preserve their tray position.
+    static bool PreferStart(string[] state)
+    {
+        bool value;
+        return state.Length > 13 && bool.TryParse(state[13], out value) && value;
+    }
+
+    void SelectPosition(bool left)
+    {
+        if (byStart == left) return;
+        byStart = left;
+        Save();
+        // Keep the settings panel under the pointer while moving the tile.
+        DockTile();
+    }
+
+    Grid PositionOption()
+    {
+        var row = G(38);
+        Put(row, T(Lang.Pick("任务栏位置", "Position"), 12.5, white), 3);
+        var track = Box("#253241", 9);
+        track.Width = 190;
+        track.Height = 30;
+        Put(row, track, 4, true);
+        var segment = new Grid();
+        track.Child = segment;
+        var active = Box("#2B4351", 7);
+        active.Width = 93;
+        active.Height = 26;
+        var shift = new TranslateTransform(byStart ? 0 : 93, 0);
+        active.RenderTransform = shift;
+        Put(segment, active, 2);
+        var names = new[] { Lang.Pick("开始左侧", "Left of Start"), Lang.Pick("托盘左侧", "Left of tray") };
+        var labels = new TextBlock[2];
+        var options = new Border[2];
+        Action paint = () =>
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                bool selected = byStart == (i == 0);
+                labels[i].Foreground = B(selected ? mint : white);
+                labels[i].FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+                System.Windows.Automation.AutomationProperties.SetItemStatus(options[i],
+                    selected ? Lang.Pick("已选择", "Selected") : "");
+            }
+        };
+        Action<int> select = index =>
+        {
+            SelectPosition(index == 0);
+            paint();
+            Ease(shift, TranslateTransform.XProperty, byStart ? 0 : 93, 160);
+        };
+        for (int i = 0; i < 2; i++)
+        {
+            int index = i;
+            var item = options[i] = Box("Transparent", 7);
+            item.Focusable = true;
+            item.Width = 93;
+            item.Height = 26;
+            item.BorderThickness = new Thickness(1);
+            item.GotKeyboardFocus += (s, e) => item.BorderBrush = B(mint);
+            item.LostKeyboardFocus += (s, e) => item.BorderBrush = null;
+            var label = labels[i] = T(names[i], 12, white);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            item.Child = label;
+            System.Windows.Automation.AutomationProperties.SetName(item, names[i]);
+            Press(item, () => select(index), .97, 1.015);
+            item.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Left || e.Key == Key.Right)
+                {
+                    int next = e.Key == Key.Left ? 0 : 1;
+                    options[next].Focus();
+                    select(next);
+                }
+                else if (e.Key == Key.Space || e.Key == Key.Enter) select(index);
+                else return;
+                e.Handled = true;
+            };
+            Put(segment, item, 2 + 93 * i);
+        }
+        paint();
+        return row;
     }
 
     void SurfaceLabels()

@@ -1,29 +1,35 @@
 # Codex Meter user guide
 
-Windows 11 x64 · v1.0.1 · English portable edition
+Windows 11 x64 · v1.1.0 · English portable edition
 
 Pin a conversation in the Codex desktop app, start Codex Meter and click the two numbers on your taskbar to see the details. All screenshots in this guide use sample data.
 
 ## 01  Download and launch
 
 1. Sign in to the packaged Windows Codex desktop app. Open a local conversation and pin it. To compare projects, pin the conversations you use for each project.
-2. Open the [GitHub release](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.1) and download **CodexMeter-v1.0.1-win-x64-en.zip** under Assets. The Source code archives are for developers.
+2. Open the [GitHub release](https://github.com/CatJuic/CodexMeter/releases/tag/v1.1.0) and download **CodexMeter-v1.1.0-win-x64-en.zip** under Assets. The Source code archives are for developers.
 3. Right-click the ZIP, choose **Extract All** and select a dedicated folder where you have write access. Running from inside the archive can cause settings to be lost.
 4. Double-click **CodexMeter.exe**. You do not need administrator privileges or a separate API key. On first launch the app starts in the taskbar. Start at sign-in is off by default.
 
 This build is unsigned. To check the ZIP before opening it, open PowerShell in the download folder and run this command. Compare the complete hash with the English ZIP entry in SHA256SUMS.txt on the release page. If the values differ, stop and download it again from the repository.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.0.1-win-x64-en.zip
+Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.1.0-win-x64-en.zip
 ```
 
-## 02  Find the meter
+## 02  Choose a taskbar position
 
-<img src="taskbar.png" width="128" alt="Taskbar with weekly quota and total tokens">
+<img src="taskbar.png" width="116" alt="Taskbar ring with 76% weekly quota left and 165M total tokens">
 
-The upper line shows how much of your weekly quota remains. The lower line shows total tokens across current and former pins. The meter looks for a gap in the primary taskbar. Its numbers stay the same when you change views in the panel.
+The top line shows your remaining weekly quota. The bottom line counts tokens across current and past pins. Switching views in the panel leaves these readings unchanged.
 
-**When space gets tight**, the meter reserves room for tray icons such as the microphone. The logo and labels may disappear temporarily. The two numbers keep their usual meaning. The meter expands smoothly after the available space stays stable for about 1.1 seconds.
+1. **Right-click the two readings** to open Settings. If you use the floating widget, right-click the tray icon and choose **Show usage in taskbar** first.
+2. Under **Position**, choose **Left of Start** or **Left of tray**. Scroll down on smaller screens.
+3. The readings move immediately. Settings stays in place so you can compare positions. Click the checkmark to return. The meter saves your choice for the next sign-in.
+
+- **Left of Start** works well with centered taskbar icons and a speed or temperature widget on the right. The meter follows Start. If Start is at the left edge or space runs out, the meter looks for another gap.
+- **Left of tray** is the default for new users and upgrades from v1.0.x. The meter follows the network speed widget. It may briefly make room for a microphone icon, then closes the extra gap.
+- **In a narrow gap**, the ring gets smaller and labels shorten or disappear to keep both readings and the ring visible. If no safe gap remains, use the tray icon to open the panel.
 
 - **Click** the numbers to open or close the panel. **Right-click** for settings. Hover to see details and reset time.
 - **No room on the taskbar?** Look under the **∧** button by the clock. Click the tray icon to restore the panel or right-click to switch to the floating widget. Running the same executable again also restores the panel.
@@ -83,11 +89,11 @@ Codex Meter reads local Codex settings, thread indexes and logs. Conversation ti
 - **position.txt** stores display preferences, position and theme.
 - **usage-history.json** and its optional **.bak** backup contain thread IDs and counters. They exclude titles and messages. A **.new** file may appear during writes. Avoid sharing these files or your entire app folder.
 - **Changing accounts** does not segregate history automatically. Use separate Codex data locations and app folders to keep histories separate. Exit one copy before starting another.
-- **To update**, quit and back up the settings and history files. Extract the new version into the existing folder. Before moving the app or switching languages, turn off Start at sign-in in the old edition and exit. Replace the executable with the one from the desired ZIP, then enable startup again if needed. Both editions use the same settings and history format.
+- **To update**, right-click the tray icon and choose **Exit Codex Meter**. Back up the settings, history and any .bak file. Extract the same language edition into the existing folder, replace the program and guide, then run CodexMeter.exe. Your sign-in shortcut keeps working at the same path. Before moving the app or switching languages, turn off Start at sign-in in the old edition and exit. Replace the executable with the one from the desired ZIP, then enable startup again if needed. Both editions use the same settings and history format.
 - **To uninstall**, disable Start at sign-in and quit from the tray. Back up any history you want to keep and delete the dedicated meter folder. Leave the Codex app and its data in place.
 
 ## 07  License and project
 
 Codex Meter is an independent project by CatJuic. Individuals and companies may use it for free at work, including paid work. You may modify and share it for free under the license. Resale, paid bundles and charging for access to the original or modified software require written permission. See LICENSE.txt in the ZIP or the [repository license](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE).
 
-[Changelog](https://github.com/CatJuic/CodexMeter/blob/v1.0.1/CHANGELOG.en.md) · [Source code](https://github.com/CatJuic/CodexMeter) · [Other releases](https://github.com/CatJuic/CodexMeter/releases)
+[Changelog](https://github.com/CatJuic/CodexMeter/blob/v1.1.0/CHANGELOG.en.md) · [Source code](https://github.com/CatJuic/CodexMeter) · [Other releases](https://github.com/CatJuic/CodexMeter/releases)

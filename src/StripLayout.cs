@@ -144,8 +144,10 @@ static class StripLayout
 
         // Win11's XAML buttons extend past the Win32 band. Protect the old and
         // projected extents while a background measurement catches up.
-        public List<Rectangle> WithButtons(Frame measured, List<Rectangle> buttons)
+        public List<Rectangle> WithButtons(ButtonScan scan)
         {
+            var measured = scan.Measured;
+            var buttons = scan.Items;
             var busy = new List<Rectangle>(Occupied);
             busy.AddRange(buttons);
             if (!Band.IsEmpty && !measured.Band.IsEmpty && Band != measured.Band)
@@ -186,12 +188,35 @@ static class StripLayout
         return frame;
     }
 
-    internal static List<Rectangle> Buttons(Frame frame)
+    // Start is a XAML button on Windows 11. Its actual click target is wider
+    // than the glyph and lies outside the native task band.
+    internal sealed class ButtonScan
     {
-        var occupied = new List<Rectangle>();
+        public readonly Frame Measured;
+        public readonly List<Rectangle> Items = new List<Rectangle>();
+        public Rectangle Start;
+
+        public ButtonScan(Frame frame) { Measured = frame; }
+
+        public int? StartEdge(Frame live)
+        {
+            if (Start.IsEmpty || !live.SameBar(Measured)) return null;
+            int edge = Start.Left;
+            // Move out of the way immediately if newly opened apps push Start
+            // left. Reclaim space on the right after the next UIA measurement.
+            if (!live.Band.IsEmpty && !Measured.Band.IsEmpty)
+                edge += Math.Min(0, live.Band.Left - Measured.Band.Left);
+            return edge;
+        }
+    }
+
+    internal static ButtonScan Buttons(Frame frame)
+    {
+        var scan = new ButtonScan(frame);
         var root = AutomationElement.FromHandle(frame.Shell);
         var request = new CacheRequest();
         request.Add(AutomationElement.BoundingRectangleProperty);
+        request.Add(AutomationElement.AutomationIdProperty);
         request.AutomationElementMode = AutomationElementMode.None;
         using (request.Activate())
         {
@@ -203,105 +228,103 @@ static class StripLayout
                 var rect = Rectangle.FromLTRB((int)Math.Floor(b.Left), (int)Math.Floor(b.Top), (int)Math.Ceiling(b.Right), (int)Math.Ceiling(b.Bottom));
                 // Tray buttons are already covered by the live TrayNotifyWnd bounds.
                 if (rect.IntersectsWith(frame.Bar) && (frame.Tray.IsEmpty || rect.Left < frame.Tray.Left))
-                    occupied.Add(rect);
+                {
+                    scan.Items.Add(rect);
+                    if (button.Cached.AutomationId == "StartButton") scan.Start = rect;
+                }
             }
         }
-        return occupied;
+        return scan;
     }
 
-    internal static Rectangle Gap(Rectangle bar, List<Rectangle> occupied, double scale, int edge = 0, int guard = 0)
+    internal static Rectangle Gap(Rectangle bar, List<Rectangle> occupied, double scale, int? startEdge = null)
     {
-        int gap = (int)Math.Ceiling(4 * scale), width = (int)Math.Round(112 * scale);
+        int gap = (int)Math.Ceiling(4 * scale), width = (int)Math.Round(100 * scale);
         int height = Math.Min(bar.Height, (int)Math.Round(38 * scale));
         int min = (int)Math.Ceiling(52 * scale), last = bar.Left + gap;
+        int y = bar.Top + (bar.Height - height) / 2;
+
+        // Prefer the free strip immediately to the left of Start. Account for
+        // a Widgets button or other controls already using the left edge.
+        if (startEdge.HasValue && startEdge.Value > bar.Left && startEdge.Value <= bar.Right)
+        {
+            int left = last;
+            int right = startEdge.Value - (int)Math.Ceiling(8 * scale);
+            foreach (var r in occupied)
+                if (r.IntersectsWith(bar) && r.Left < startEdge.Value)
+                    left = Math.Max(left, r.Right + gap);
+            int size = Math.Min(width, right - left);
+            if (size >= min)
+                return new Rectangle(right - size, y, size, height);
+        }
+
+        // Left-aligned Start or no reliable Start bounds: use a free gap.
         Rectangle best = Rectangle.Empty;
         foreach (var r in occupied.Where(v => v.IntersectsWith(bar)).OrderBy(v => v.Left))
         {
             int right = r.Left - gap;
-            int safe = right - (r.Left == edge ? guard : 0);
-            if (safe - last >= min)
-            {
-                int size = Math.Min(width, safe - last);
-                best = new Rectangle(safe - size, bar.Top + (bar.Height - height) / 2, size, height);
-            }
-            else if (right - last >= min)
-            {
-                // On a first launch with the mic already on, the actual gap
-                // may fit the labels even if a second tray icon would not.
-                int size = Math.Min(right - last, (int)Math.Ceiling(72 * scale));
-                best = new Rectangle(last, bar.Top + (bar.Height - height) / 2, size, height);
-            }
+            int size = Math.Min(width, right - last);
+            if (size >= min)
+                best = new Rectangle(right - size, y, size, height);
             last = Math.Max(last, r.Right + gap);
         }
         return best;
     }
 
-    // Stabilize the meter against a transient notification-area icon. The most
-    // open edge is the reference, so a 32-DIP change consumes the buffer only once.
     internal sealed class Placement
     {
         Frame previous;
-        int openEdge;
-        Rectangle target, from;
-        long changed, glideStart;
-        public bool Animating { get; private set; }
+        int lastEdge, neighborSpan;
+        long followUntil, growStart;
+        Rectangle target;
+        int startWidth;
+        public bool Tracking { get; private set; }
 
-        public Rectangle Next(Frame frame, List<Rectangle> busy, Rectangle current, long now, bool motion)
+        public Rectangle Next(Frame frame, ButtonScan scan, Rectangle current, long now, bool motion, bool byStart)
         {
+            var busy = frame.WithButtons(scan);
             bool reset = !frame.SameBar(previous);
             int edge = frame.TrayEdge();
-            // Explorer can announce an incoming icon before the neighboring
-            // widget catches up. Protect its projected edge on that first event.
-            if (!reset && !frame.Tray.IsEmpty && !previous.Tray.IsEmpty && frame.Tray.Left < previous.Tray.Left)
+
+            // The tray and the widget next to it move in separate events. Remember
+            // their separation, not a permanent blank space in front of the meter.
+            if (reset || frame.Tray.IsEmpty || previous.Tray.IsEmpty || edge != lastEdge)
+                followUntil = 0;
+            else if (frame.Tray.Left != previous.Tray.Left)
+                followUntil = now + 200;
+
+            Tracking = now < followUntil;
+            if (!Tracking)
+                neighborSpan = frame.Tray.Left - edge;
+            else
             {
-                int span = previous.Tray.Left - previous.TrayEdge();
-                int projected = frame.Tray.Left - span;
-                if (span > 0 && projected < edge && projected > frame.Bar.Left)
-                {
-                    busy = new List<Rectangle>(busy)
-                    {
-                        Rectangle.FromLTRB(projected, frame.Bar.Top, edge, frame.Bar.Bottom)
-                    };
-                    edge = projected;
-                }
+                // Make way immediately on expansion. On contraction stay beside
+                // the actual widget until it moves. Expire a false prediction.
+                int projected = frame.Tray.Left - neighborSpan;
+                if (projected > frame.Bar.Left && projected < edge)
+                    busy.Add(Rectangle.FromLTRB(projected, frame.Bar.Top, edge, frame.Bar.Bottom));
             }
             previous = frame;
-            int reserve = (int)Math.Ceiling(32 * frame.Scale);
-            if (reset || edge == 0) openEdge = edge;
-            openEdge = Math.Min(edge + reserve, Math.Max(openEdge, edge));
-            int guard = edge == 0 ? 0 : Math.Max(0, reserve - (openEdge - edge));
-            var next = Gap(frame.Bar, busy, frame.Scale, edge, guard);
-            Animating = false;
+            lastEdge = edge;
+
+            var next = Gap(frame.Bar, busy, frame.Scale, byStart ? scan.StartEdge(frame) : null);
             if (reset || next != target)
             {
                 target = next;
-                from = current;
-                changed = now;
-                glideStart = -1;
+                startWidth = current.Width;
+                growStart = now;
             }
-            int pad = (int)Math.Ceiling(4 * frame.Scale);
-            var clearance = Rectangle.Inflate(current, pad, 0);
-            if (reset || current == next || current.IsEmpty || next.IsEmpty ||
-                !frame.Bar.Contains(current) || busy.Any(b => b.IntersectsWith(clearance)))
-            {
-                from = next;
+            // Snap to the anchor. Only animate width regained on the left,
+            // leaving the gap beside Start constant.
+            if (reset || !motion || current.IsEmpty || next.IsEmpty || current.Right != next.Right ||
+                current.Width >= next.Width || startWidth <= 0 || startWidth >= next.Width)
                 return next;
-            }
-
-            // A smaller gap requires an immediate correction. Only reclaim
-            // free space after it stays available, never slide over occupied icons.
-            if (now - changed < 1100) return current;
-            if (glideStart < 0) glideStart = now;
-            long elapsed = now - glideStart;
-            if (!motion || elapsed >= 180 || from == next || from.IsEmpty ||
-                !from.IntersectsWith(next) || busy.Any(b => b.IntersectsWith(Rectangle.Inflate(Rectangle.Union(from, next), pad, 0))))
-                return next;
-
-            double t = 1 - Math.Pow(1 - elapsed / 180.0, 3);
-            int left = (int)Math.Round(from.Left + (next.Left - from.Left) * t);
-            int width = (int)Math.Round(from.Width + (next.Width - from.Width) * t);
-            Animating = true;
-            return new Rectangle(left, next.Top, width, next.Height);
+            long elapsed = now - growStart;
+            if (elapsed >= 160) return next;
+            Tracking = true;
+            double t = 1 - Math.Pow(1 - elapsed / 160.0, 3);
+            int width = (int)Math.Round(startWidth + (next.Width - startWidth) * t);
+            return new Rectangle(next.Right - width, next.Top, width, next.Height);
         }
     }
 

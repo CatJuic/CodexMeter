@@ -315,6 +315,8 @@ partial class Meter : Window
         }
 
         list.Children.Add(Option(Lang.Pick("任务栏常驻用量", "Show usage in the taskbar"), stripMode, b => SetSurface(b)));
+        if (stripMode)
+            list.Children.Add(PositionOption());
         list.Children.Add(StartupOption());
         list.Children.Add(Option(stripMode ? Lang.Pick("点 × 收起面板", "Close button hides the panel") : Lang.Pick("点 × 收至系统托盘", "Close button sends to tray"), toTray, b =>
         {
@@ -1192,7 +1194,7 @@ partial class Meter : Window
             return;
         try
         {
-            File.WriteAllLines(file, new[] { (stripMode ? savedX : VisibleX).ToString(), (stripMode ? savedY : VisibleY).ToString(), (stripMode || mini).ToString(), today.ToString(), Topmost.ToString(), auto.ToString(), theme.ToString(), reduce.ToString(), waitIndex.ToString(), toTray.ToString(), onTaskbar.ToString(), pinnedOnly.ToString(), stripMode.ToString() });
+            File.WriteAllLines(file, new[] { (stripMode ? savedX : VisibleX).ToString(), (stripMode ? savedY : VisibleY).ToString(), (stripMode || mini).ToString(), today.ToString(), Topmost.ToString(), auto.ToString(), theme.ToString(), reduce.ToString(), waitIndex.ToString(), toTray.ToString(), onTaskbar.ToString(), pinnedOnly.ToString(), stripMode.ToString(), byStart.ToString() });
         }
         catch
         {
@@ -1230,7 +1232,7 @@ partial class Meter : Window
             return;
         var a = SystemParameters.WorkArea;
         double x = VisibleX, y = VisibleY;
-        double newH = Math.Min(a.Height - 14, settingsOpen ? (stripMode ? 732 : 764) : 270 + Math.Max(1, Math.Min(16, rows.Count(r => r.Total >= 0))) * 32);
+        double newH = Math.Min(a.Height - 14, settingsOpen ? 770 : 270 + Math.Max(1, Math.Min(16, rows.Count(r => r.Total >= 0))) * 32);
         bool resize = !ready || newH != H;
         H = newH;
         prefs.Height = scroll.Height = Math.Max(32, H - 265);

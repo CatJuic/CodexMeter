@@ -32,66 +32,106 @@ static class Tests
         return frame;
     }
 
+    static StripLayout.ButtonScan Scan(StripLayout.Frame frame, int startX = 699)
+    {
+        var scan = new StripLayout.ButtonScan(frame);
+        scan.Start = new Rectangle(startX, frame.Bar.Y, 55, frame.Bar.Height);
+        scan.Items.Add(scan.Start);
+        return scan;
+    }
+
     static void TaskbarChanges()
     {
-        // The tray icon arrives first. The adjacent speed widget follows a few frames later.
+        // The tray moves first. The adjacent speed widget follows a few frames later.
         foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 })
         {
-            int shift = (int)(32 * scale);
-            var plan = new StripLayout.Placement();
+            int shift = (int)(32 * scale), pad = (int)Math.Ceiling(4 * scale);
             var normal = Frame(1740, 2004, 2199, scale);
             var recording = Frame(1740, 2004 - shift, 2199 - shift, scale);
             var states = new[] { Frame(1740, 2004, 2199 - shift, scale), recording,
                 Frame(1740, 2004 - shift, 2199, scale), normal };
-            var initial = plan.Next(normal, normal.Occupied, Rectangle.Empty, 0, true);
-            bool steady = !initial.IsEmpty && initial.Right <= recording.TrayEdge() - 4 * scale;
-            var current = initial;
-            for (int i = 0; i < 80; i++)
+            var scan = Scan(normal);
+            foreach (bool byStart in new[] { false, true })
             {
-                var next = states[i % states.Length];
-                current = plan.Next(next, next.Occupied, current, 2000L * i, true);
-                steady &= initial == current && !next.Occupied.Exists(current.IntersectsWith);
+                var plan = new StripLayout.Placement();
+                var initial = plan.Next(normal, scan, Rectangle.Empty, 0, true, byStart);
+                int expected = byStart ? scan.Start.Left - (int)Math.Ceiling(8 * scale) : 2004 - pad;
+                bool steady = !initial.IsEmpty && initial.Right == expected;
+                var current = initial;
+                for (int i = 0; i < 80; i++)
+                {
+                    var next = states[i % states.Length];
+                    current = plan.Next(next, scan, current, 60L * (i + 1), true, byStart);
+                    steady &= current.Right == (byStart || i % 4 == 3 ? expected : expected - shift);
+                    steady &= !next.WithButtons(scan).Exists(current.IntersectsWith);
+                    if (byStart) steady &= current == initial;
+                }
+                Check(steady, (byStart ? "Start" : "tray") + " placement across 20 mic cycles at " + scale * 100 + "%");
             }
-            Check(steady, "stable across 20 microphone cycles at " + scale * 100 + "%");
         }
 
         var p = new StripLayout.Placement();
         var f = Frame(1860, 2004, 2199, 1.25);
-        var first = p.Next(f, f.Occupied, Rectangle.Empty, 0, true);
+        var first = p.Next(f, Scan(f), Rectangle.Empty, 0, true, false);
         var mic = Frame(1860, 1964, 2159, 1.25);
-        var second = p.Next(mic, mic.Occupied, first, 1500, true);
-        Check(first == second && second.Left == 1865 && second.Right == 1959, "94-pixel gap stays on the right");
-        var cold = new StripLayout.Placement().Next(mic, mic.Occupied, Rectangle.Empty, 0, true);
-        Check(cold.Left >= 1865 && cold.Right <= 1959, "first launch while recording");
+        var second = p.Next(mic, Scan(mic), first, 1500, true, false);
+        Check(first.Width == 125 && first.Right == 1999 && second.Left == 1865 && second.Right == 1959,
+            "tight tray position with and without a microphone");
+        var cold = new StripLayout.Placement().Next(mic, Scan(mic), Rectangle.Empty, 0, true, false);
+        Check(cold == second, "first launch while recording");
         var smaller = Frame(1888, 1964, 2159, 1.25);
-        var tight = p.Next(smaller, smaller.Occupied, second, 1510, true);
-        Check(tight.Left >= 1893 && tight.Width >= 65 && tight.Right <= 1959, "narrow gap keeps both numbers");
-        var wide = Frame(1730, 2004, 2199, 1.25);
-        var hold = p.Next(wide, wide.Occupied, tight, 1600, true);
-        var start = p.Next(wide, wide.Occupied, hold, 2700, true);
-        var mid = p.Next(wide, wide.Occupied, start, 2760, true);
-        var end = p.Next(wide, wide.Occupied, mid, 2880, true);
-        Check(hold == tight && start == hold && mid.Width > start.Width && mid.Width < end.Width &&
-            end.Width == 140 && mid.Right == end.Right, "stable delay and smooth recovery within one gap");
+        var tight = p.Next(smaller, Scan(smaller), second, 1510, true, false);
+        Check(tight.Left == 1893 && tight.Width == 66 && tight.Right == 1959, "narrow gap keeps both numbers");
+        var wide = Frame(1730, 1964, 2159, 1.25);
+        var start = p.Next(wide, Scan(wide), tight, 1600, true, false);
+        var mid = p.Next(wide, Scan(wide), start, 1660, true, false);
+        var end = p.Next(wide, Scan(wide), mid, 1780, true, false);
+        Check(start == tight && mid.Width > start.Width && mid.Width < end.Width &&
+            end.Width == 125 && mid.Right == end.Right && end.Right == 1959, "smooth recovery without widening the gap");
+        Check(p.Next(f, Scan(f), end, 1790, true, false) == first, "immediate return with the speed widget");
         var burst = Frame(1730, 1890, 2085, 1.25);
-        var safety = p.Next(burst, burst.Occupied, end, 2890, true);
-        Check(!safety.IsEmpty && safety.Right <= 1885, "immediate avoidance beyond reserve");
-        var none = p.Next(burst, new List<Rectangle> { burst.Bar }, safety, 2900, true);
-        Check(none.IsEmpty, "fallback when all space is occupied");
-        // A second tray icon can arrive after the first has used all the reserve.
-        // Move on the notification-area signal, before the widget moves.
+        var safety = p.Next(burst, Scan(burst), first, 1800, true, false);
+        Check(!safety.IsEmpty && safety.Right == 1885, "immediate avoidance of large jumps");
+        var full = Scan(burst);
+        full.Items.Add(burst.Bar);
+        var none = p.Next(burst, full, safety, 1810, true, true);
+        Check(none.IsEmpty, "no overlap on a full taskbar");
+
         var pair = new StripLayout.Placement();
         var idle = Frame(1860, 2044, 2239, 1.25);
-        var idleBox = pair.Next(idle, idle.Occupied, Rectangle.Empty, 0, true);
-        var one = pair.Next(f, f.Occupied, idleBox, 100, true);
+        var idleBox = pair.Next(idle, Scan(idle), Rectangle.Empty, 0, true, false);
+        var one = pair.Next(f, Scan(f), idleBox, 100, true, false);
         var early = Frame(1860, 2004, 2159, 1.25);
-        var two = pair.Next(early, early.Occupied, one, 200, true);
-        var settled = pair.Next(mic, mic.Occupied, two, 275, true);
-        Check(one == idleBox && two == settled && two.Left >= 1865 && two.Right <= 1959, "two tray icons in succession");
+        var two = pair.Next(early, Scan(early), one, 200, true, false);
+        var settled = pair.Next(mic, Scan(mic), two, 275, true, false);
+        Check(idleBox.Right == 2039 && one == first && two == second && two == settled, "two tray icons in succession");
+        pair.Next(f, Scan(f), settled, 300, true, false);
+        pair.Next(early, Scan(early), first, 370, true, false);
+        Check(pair.Next(early, Scan(early), second, 580, true, false) == first, "false movement prediction expires");
 
-        var previousButtons = new List<Rectangle> { new Rectangle(1720, 1380, 175, 60) };
-        var combined = smaller.WithButtons(mic, previousButtons);
+        var previous = Scan(mic);
+        previous.Items.Add(new Rectangle(1720, 1380, 175, 60));
+        var combined = smaller.WithButtons(previous);
         Check(combined.Exists(r => r.Right == 1923), "new app buttons protected during pending scan");
+        var dock = new StripLayout.Placement();
+        var left = dock.Next(f, Scan(f), Rectangle.Empty, 0, true, true);
+        Check(left.Right == 689 && left.Width == 125, "position measured from Start hit area");
+        var changed = Frame(1888, 2004, 2199, 1.25);
+        changed.Occupied.Remove(changed.Band);
+        changed.Band = new Rectangle(727, 1380, 1161, 60);
+        changed.Occupied.Add(changed.Band);
+        var moved = dock.Next(changed, Scan(f), left, 20, true, true);
+        Check(moved.Right == 661 && dock.Next(changed, Scan(changed, 671), moved, 200, true, true) == moved,
+            "protect Start as centered apps move left before remeasurement");
+        var widget = Scan(f);
+        widget.Items.Add(new Rectangle(0, 1380, 602, 60));
+        var compressed = dock.Next(f, widget, moved, 300, false, true);
+        Check(compressed.Left == 607 && compressed.Right == 689, "respect widgets to the left of Start");
+        Check(dock.Next(f, Scan(f), compressed, 310, false, true) == left, "reduced motion skips width animation");
+        Check(dock.Next(f, Scan(f, 0), left, 400, true, true) == first, "left-aligned Start uses a safe gap");
+        Check(dock.Next(f, new StripLayout.ButtonScan(f), first, 410, true, true) == first, "no Start ID fallback");
+        Check(dock.Next(f, Scan(f), first, 420, true, true) == left &&
+            dock.Next(f, Scan(f), left, 430, true, false) == first, "switch sides without crossing other buttons");
     }
 
     [STAThread]
@@ -115,7 +155,7 @@ static class Tests
                 new Rectangle(1360, 960, 240, 40)
             };
             var slot = StripLayout.Gap(bar, taken, 1);
-            Check(slot.Width == 112 && slot.Right < 1360 && slot.Left > 960, "taskbar gap");
+            Check(slot.Width == 100 && slot.Right < 1360 && slot.Left > 960, "taskbar gap");
             Check(StripLayout.Gap(bar, new List<Rectangle> { bar }, 1.25).IsEmpty, "no space on taskbar");
             TaskbarChanges();
             Meter.Demo(link);
@@ -153,6 +193,14 @@ partial class Meter
         m.Content = null;
         m.startup = link;
         Tests.Check(m.stripMode && m.Mode == 2, "taskbar and all-time defaults");
+        Tests.Check(!m.byStart && !PreferStart(new string[13]) && !PreferStart(new string[14]), "old settings keep tray placement");
+        var state = new string[14];
+        state[13] = "True";
+        Tests.Check(PreferStart(state), "restore Start position");
+        m.SelectPosition(true);
+        Tests.Check(m.byStart, "select Start position");
+        m.SelectPosition(false);
+        Tests.Check(!m.byStart, "restore tray position");
         m.ToggleSettings(true);
         Tests.Check(m.prefs.Height >= Math.Min(450, SystemParameters.WorkArea.Height - 280), "settings with zero pinned threads");
         m.ToggleSettings(false);
@@ -221,7 +269,7 @@ partial class Meter
         ImageOf(m.host, m.Width, m.Height, "settings");
         m.ToggleSettings(false);
         m.BuildTile(false);
-        m.SizeTile(112);
+        m.SizeTile(100);
         m.PaintTile();
         Tests.Check(m.tileWeekly.Text == "76%" && m.tileTotal.Text == Lang.Pick("1.65亿", "165M"), "localized taskbar readings");
         var frame = new Border
@@ -231,7 +279,20 @@ partial class Meter
             Padding = new Thickness(8, 4, 8, 4),
             CornerRadius = new CornerRadius(9)
         };
-        ImageOf(frame, 128, 46, "taskbar");
+        ImageOf(frame, 116, 46, "taskbar");
+        foreach (double width in new[] { 100.0, 96.8, 84.8, 75.2, 67.2, 52.0 })
+        {
+            m.BuildTile(false);
+            m.SizeTile(width);
+            m.tileRoot.Measure(new Size(width, 38));
+            m.tileRoot.Arrange(new Rect(0, 0, width, 38));
+            m.tileRoot.UpdateLayout();
+            Tests.Check(m.tileIcon.Visibility == Visibility.Visible && m.tileIcon.ActualWidth >= 10 &&
+                m.tileArc.Data != null && !m.tileArc.Data.Bounds.IsEmpty && m.tileWeekly.Text == "76%" &&
+                m.tileTotal.Text == Lang.Pick("1.65亿", "165M") &&
+                (width < 92 || (m.tileLabel.Text == Lang.Pick("周剩余", "Wk left") && m.tileLabel.Visibility == Visibility.Visible)),
+                "ring and readings at width " + width);
+        }
         m.mini = true;
         m.Place(0, 0);
         m.Settle();
