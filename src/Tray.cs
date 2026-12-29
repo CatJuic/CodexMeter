@@ -44,7 +44,7 @@ partial class Meter
 
     void CloseHint()
     {
-        closeButton.ToolTip = toTray ? (stripMode ? "收起面板，保留任务栏用量" : "收至系统托盘，继续监控") : "退出监控";
+        closeButton.ToolTip = toTray ? (stripMode ? Lang.Pick("收起面板，保留任务栏用量", "Hide panel and keep taskbar usage visible") : Lang.Pick("收至系统托盘，继续监控", "Send to tray and continue tracking")) : Lang.Pick("退出监控", "Exit Codex Meter");
     }
 
     Grid Option(string name, bool value, Action<bool> change)
@@ -100,19 +100,19 @@ partial class Meter
         var hint = T("", 11.5, dim);
         Action<bool, string> display = (on, issue) =>
         {
-            hint.Text = issue ?? (on ? "登录后仅显示任务栏用量" : "下次登录不自动启动");
+            hint.Text = issue ?? (on ? Lang.Pick("登录后仅显示任务栏用量", "Taskbar only at sign-in") : Lang.Pick("下次登录不自动启动", "Off at next sign-in"));
             hint.Foreground = B(issue == null ? dim : warm);
         };
         display(current, problem);
-        var row = VerifiedOption("开机自启动", current, next =>
+        var row = VerifiedOption(Lang.Pick("开机自启动", "Start at sign-in"), current, next =>
         {
             string err;
             bool actual = startup.Set(next, out err);
             display(actual, err);
             return actual;
         });
-        row.ToolTip = "只影响下次登录，当前监控会继续运行。";
-        Put(row, hint, 92);
+        row.ToolTip = Lang.Pick("只影响下次登录，当前监控会继续运行。", "Changes take effect at your next sign-in.");
+        Put(row, hint, Lang.English ? 106 : 92);
         return row;
     }
 
@@ -165,16 +165,16 @@ partial class Meter
     {
         logo = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
         menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("显示悬浮窗", null, (s, e) => RestoreMeter(false));
-        menu.Items.Add("收至托盘", null, (s, e) => HideMeter());
-        menu.Items.Add("悬浮窗设置", null, (s, e) => RestoreMeter(true));
+        menu.Items.Add(Lang.Pick("显示悬浮窗", "Show floating widget"), null, (s, e) => RestoreMeter(false));
+        menu.Items.Add(Lang.Pick("收至托盘", "Hide in tray"), null, (s, e) => HideMeter());
+        menu.Items.Add(Lang.Pick("悬浮窗设置", "Widget settings"), null, (s, e) => RestoreMeter(true));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出监控", null, (s, e) =>
+        menu.Items.Add(Lang.Pick("退出监控", "Exit Codex Meter"), null, (s, e) =>
         {
             quitting = true;
             Close();
         });
-        swapSurface = new Forms.ToolStripMenuItem("切换显示方式", null, (s, e) => SetSurface(!stripMode));
+        swapSurface = new Forms.ToolStripMenuItem(Lang.Pick("切换显示方式", "Switch display mode"), null, (s, e) => SetSurface(!stripMode));
         menu.Items.Insert(3, swapSurface);
         menu.Opening += (s, e) =>
         {
@@ -182,7 +182,7 @@ partial class Meter
         };
         tray = new Forms.NotifyIcon
         {
-            Text = "Codex 用量监控 · 单击显示，右键管理",
+            Text = Lang.Pick("Codex 用量监控 · 单击显示，右键管理", "Codex Meter · Click to open, right-click for options"),
             Icon = logo,
             ContextMenuStrip = menu
         };

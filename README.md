@@ -1,5 +1,7 @@
 # Codex Meter
 
+**简体中文** · [English](README.en.md) · [Download English edition](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.0/CodexMeter-v1.0.0-win-x64-en.zip)
+
 在 Windows 任务栏看 **本周还剩多少额度**，点一下就能看 **哪些置顶会话用掉了多少 Token**。也可以切换成桌面悬浮窗。
 
 [**下载 Windows x64 版**](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.0/CodexMeter-v1.0.0-win-x64.zip)　·　[图文教程](docs/guide.md)　·　[所有版本](https://github.com/CatJuic/CodexMeter/releases)　·　[使用许可](LICENSE)
@@ -54,9 +56,10 @@
 ```bat
 build.cmd
 build.cmd test
+build.cmd en test
 ```
 
-程序输出到 `build\CodexMeter.exe`。第二条命令还会运行独立测试，在 `build\` 生成示例截图。测试使用虚构数据和临时快捷方式，不读取你的会话或写入实际启动目录。
+程序输出到 `build\CodexMeter.exe`。第二条命令还会运行独立测试，第三条命令编译并测试英文版，输出至 `build\en`。测试会在 `build\` 生成示例截图。测试使用虚构数据和临时快捷方式，不读取你的会话或写入实际启动目录。
 
 - [数据读取与历史记录](src/Meter.cs) · [界面与动画](src/Motion.cs) · [任务栏](src/TaskStrip.cs) · [托盘](src/Tray.cs) · [登录启动](src/LoginShortcut.cs)
 - [报告问题](https://github.com/CatJuic/CodexMeter/issues)时请提供 Windows 版本、Codex 版本、显示缩放比例及复现步骤。请遮住会话名、账号信息和路径。

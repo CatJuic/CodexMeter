@@ -28,14 +28,52 @@ Copyright © 2026 CatJuic
 
 项目主页 https://github.com/CatJuic/CodexMeter
 
-English summary (the Chinese terms above govern)
+Codex Meter Source-Available License 1.0
+English translation for reference. The Chinese terms above govern.
 
-Individuals and companies may use, study, copy and modify Codex Meter for free,
-including as an internal tool for paid work. You may sell your own work products
-if you do not charge for this software or its features. Free redistribution is
-permitted with the copyright notices, this complete license and the same terms.
-Clearly identify modified versions, their authors and the main changes.
-Without prior written permission, you may not sell the original or modified
-software, bundle it with a paid offering, or charge for access to it or its
-features as a service. No third-party trademark rights are granted. Provided
-as is, without warranty, to the extent permitted by law.
+This license applies to the accompanying source code, executables, icons and
+documentation (the "Software"). Copyright remains with the respective holders.
+
+1. Permitted use
+
+Individuals, companies and other organizations may run, study, copy and
+modify the Software free of charge, including as an internal tool for work,
+business operations, commercial projects and paid client engagements.
+You may sell your own work products provided that you do not charge your
+customers for the Software, a modified version or its features.
+
+2. Free sharing
+
+You may distribute the original or modified Software free of charge in
+source or binary form. Include this complete license and retain all copyright
+and license notices. Recipients must have the same rights and be subject
+to the same restrictions. Clearly identify who modified a version and what
+changed. Do not present a modified version as a release by the original author.
+
+3. No resale or paid packaging
+
+Without prior written permission from the relevant rights holders, you may
+not directly or indirectly charge for the Software or modified versions.
+Prohibited activities include the following.
+
+- Selling source, programs, installers or download links, or charging download,
+  activation, use or subscription fees.
+- Charging for renamed, rebranded, recompiled or modified copies, or bundling
+  the Software with paid software, plugins, resource packs, memberships or
+  other paid products, even if the Software itself is described as free.
+- Offering all or part of its functionality to others for a fee, including
+  paid hosting, online APIs and managed usage dashboards.
+
+These restrictions apply to charging others for the Software or its features.
+Section 1 continues to allow use as a work tool.
+
+4. Other terms
+
+This license grants no rights to third-party marks, services or software.
+All rights not expressly granted are reserved. Permission terminates
+automatically upon noncompliance.
+
+The Software is provided as is. To the extent permitted by applicable law,
+the rights holders make no warranties about suitability, compatibility,
+availability or accuracy of usage figures and are not liable for losses
+arising from use or inability to use the Software.

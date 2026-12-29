@@ -34,7 +34,7 @@ class Db : IDisposable
         if (sqlite3_open_v2(Encoding.UTF8.GetBytes(file + "\0"), out db, 1, IntPtr.Zero) != 0)
         {
             Dispose();
-            throw new Exception("无法读取会话库");
+            throw new Exception(Lang.Pick("无法读取会话库", "Cannot open session database"));
         }
 
         sqlite3_busy_timeout(db, 900);
@@ -45,7 +45,7 @@ class Db : IDisposable
         var rows = new List<string[]>();
         IntPtr st;
         if (sqlite3_prepare16_v2(db, sql, -1, out st, IntPtr.Zero) != 0)
-            throw new Exception("本地数据库结构变化");
+            throw new Exception(Lang.Pick("本地数据库结构变化", "Unexpected local database format"));
         try
         {
             int code;
@@ -58,7 +58,7 @@ class Db : IDisposable
             }
 
             if (code != 101)
-                throw new Exception("会话库正忙");
+                throw new Exception(Lang.Pick("会话库正忙", "Session database busy"));
         }
         finally
         {
@@ -266,7 +266,7 @@ class Data
     {
         var records = json.Deserialize<Dictionary<string, Counter>>(File.ReadAllText(path, Encoding.UTF8));
         if (records == null || records.Any(kv => !ValidId(kv.Key) || kv.Value == null || kv.Value.Total < -1))
-            throw new InvalidDataException("用量记录格式异常");
+            throw new InvalidDataException(Lang.Pick("用量记录格式异常", "Invalid usage history"));
         return new Dictionary<string, Counter>(records, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -382,7 +382,7 @@ class Data
                 r = new Row
                 {
                     Id = id,
-                    Name = prev == null ? "本地快照 · " + id.Substring(0, 8) : prev.Name
+                    Name = prev == null ? Lang.Pick("本地快照 · ", "Snapshot · ") + id.Substring(0, 8) : prev.Name
                 };
             Counter counter;
             if (!saved.TryGetValue(id, out counter))
@@ -430,7 +430,7 @@ class Data
     static string Period(Dict d)
     {
         int n = Convert.ToInt32(d["windowDurationMins"]);
-        return n == 10080 ? "周" : n == 1440 ? "每日" : n % 60 == 0 ? (n / 60) + " 小时" : n + " 分钟";
+        return n == 10080 ? Lang.Pick("周", "Weekly") : n == 1440 ? Lang.Pick("每日", "Daily") : n % 60 == 0 ? (n / 60) + Lang.Pick(" 小时", " h") : n + Lang.Pick(" 分钟", " min");
     }
 
     static double Rem(Dict d)
@@ -475,12 +475,12 @@ class Data
         {
             Left = Rem(a),
             At = DateTime.Now,
-            Label = Period(a) + "额度剩余",
+            Label = Period(a) + Lang.Pick("额度剩余", " quota left"),
             End = a["resetsAt"] == null ? DateTime.MaxValue : Unix(a["resetsAt"])
         };
-        q.Reset = q.End == DateTime.MaxValue ? "重置时间未知" : q.End.ToString("M 月 d 日  HH:mm") + " 重置";
+        q.Reset = q.End == DateTime.MaxValue ? Lang.Pick("重置时间未知", "Reset time unknown") : q.End.ToString(Lang.Pick("M 月 d 日  HH:mm", "'Resets' MMM d, HH:mm"), CultureInfo.InvariantCulture) + Lang.Pick(" 重置", "");
         if (b != null)
-            q.Extra = Period(b) + "剩余 " + Rem(b).ToString("0.#") + "%";
+            q.Extra = Period(b) + Lang.Pick("剩余 ", " · ") + Rem(b).ToString("0.#") + Lang.Pick("%", "% left");
         return q;
     }
 
@@ -510,7 +510,7 @@ class Data
             }
         }
 
-        throw new FileNotFoundException("未找到 Codex 桌面应用的运行程序");
+        throw new FileNotFoundException(Lang.Pick("未找到 Codex 桌面应用的运行程序", "Codex desktop runtime not found"));
     }
 
     public static Limits Fetch()

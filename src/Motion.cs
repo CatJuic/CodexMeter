@@ -89,12 +89,12 @@ partial class Meter : Window
     };
     static readonly string[] titles =
     {
-        "潮汐薄荷",
-        "冰川蓝",
-        "月光紫",
-        "琥珀夜",
-        "杏仁奶",
-        "樱花雾"
+        Lang.Pick("潮汐薄荷", "Mint Tide"),
+        Lang.Pick("冰川蓝", "Glacier"),
+        Lang.Pick("月光紫", "Moonlight"),
+        Lang.Pick("琥珀夜", "Amber"),
+        Lang.Pick("杏仁奶", "Almond"),
+        Lang.Pick("樱花雾", "Cherry Mist")
     };
     // background, depth, elevated, tint, ink, secondary, accent, gradient, line, border, selected, warning
     static readonly string[][] palettes =
@@ -228,8 +228,8 @@ partial class Meter : Window
         };
         var title = G(35);
         list.Children.Add(title);
-        Put(title, T("用量监控设置", 14, white, true), 0);
-        var close = Btn("M3 9 L7 13 15 5", "完成", () => ToggleSettings(false));
+        Put(title, T(Lang.Pick("用量监控设置", "Settings"), 14, white, true), 0);
+        var close = Btn("M3 9 L7 13 15 5", Lang.Pick("完成", "Done"), () => ToggleSettings(false));
         Put(title, close, 0, true);
         var tiles = new System.Windows.Controls.Primitives.UniformGrid
         {
@@ -275,7 +275,7 @@ partial class Meter : Window
 
         var ease = G(36);
         list.Children.Add(ease);
-        Put(ease, T("减少动态效果", 12.5, white), 3);
+        Put(ease, T(Lang.Pick("减少动态效果", "Reduce motion"), 12.5, white), 3);
         var track = Box(reduce ? "#2DAC91" : "#485868", 9);
         track.Width = 32;
         track.Height = 18;
@@ -295,14 +295,14 @@ partial class Meter : Window
         }, .99, 1);
         var delay = G(38);
         list.Children.Add(delay);
-        Put(delay, T("移开后收起", 12.5, white), 3);
+        Put(delay, T(Lang.Pick("移开后收起", "Hide after"), 12.5, white), 3);
         for (int i = 0; i < 3; i++)
         {
             int j = i;
             var choice = Box(j == waitIndex ? "#2B4351" : "#253241", 8);
             choice.Width = 60;
             choice.Height = 28;
-            var num = T((waits[j] / 1000.0).ToString("0.0") + " 秒", 12, j == waitIndex ? mint : white, j == waitIndex);
+            var num = T((waits[j] / 1000.0).ToString("0.0") + Lang.Pick(" 秒", " s"), 12, j == waitIndex ? mint : white, j == waitIndex);
             num.HorizontalAlignment = HorizontalAlignment.Center;
             choice.Child = num;
             Press(choice, () =>
@@ -314,20 +314,20 @@ partial class Meter : Window
             Put(delay, choice, 4 + (2 - i) * 65, true);
         }
 
-        list.Children.Add(Option("任务栏常驻用量", stripMode, b => SetSurface(b)));
+        list.Children.Add(Option(Lang.Pick("任务栏常驻用量", "Show usage in the taskbar"), stripMode, b => SetSurface(b)));
         list.Children.Add(StartupOption());
-        list.Children.Add(Option(stripMode ? "点 × 收起面板" : "点 × 收至系统托盘", toTray, b =>
+        list.Children.Add(Option(stripMode ? Lang.Pick("点 × 收起面板", "Close button hides the panel") : Lang.Pick("点 × 收至系统托盘", "Close button sends to tray"), toTray, b =>
         {
             toTray = b;
             CloseHint();
         }));
         if (!stripMode)
-            list.Children.Add(Option("显示普通任务栏图标", onTaskbar, b =>
+            list.Children.Add(Option(Lang.Pick("显示普通任务栏图标", "Show a regular taskbar icon"), onTaskbar, b =>
             {
                 onTaskbar = b;
                 ShowInTaskbar = b;
             }));
-        var note = T(stripMode ? "关闭「任务栏常驻用量」可切回桌面悬浮窗。" : "右键托盘图标也可以切换显示方式。", 11.5, dim);
+        var note = T(stripMode ? Lang.Pick("关闭「任务栏常驻用量」可切回桌面悬浮窗。", "Turn off taskbar usage to use the floating widget.") : Lang.Pick("右键托盘图标也可以切换显示方式。", "You can also switch views from the tray menu."), 11.5, dim);
         note.Margin = new Thickness(3, 7, 0, 0);
         list.Children.Add(note);
         prefs.Content = list;
@@ -510,6 +510,19 @@ partial class Meter : Window
     {
         if (n < 0)
             return "—";
+        if (Lang.English && n >= 1000)
+        {
+            decimal value = n;
+            string[] units = { "K", "M", "B", "T" };
+            int unit = 0;
+            value /= 1000m;
+            while (unit < units.Length - 1 && Math.Round(value, 2, MidpointRounding.AwayFromZero) >= 1000m)
+            {
+                unit++;
+                value /= 1000m;
+            }
+            return Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture) + units[unit];
+        }
         if (n < 10000)
             return n.ToString(CultureInfo.InvariantCulture);
         if (n < 100000000)
@@ -523,7 +536,7 @@ partial class Meter : Window
 
     static string Exact(long n)
     {
-        return n < 0 ? "暂无数据" : n.ToString("N0");
+        return n < 0 ? Lang.Pick("暂无数据", "Unavailable") : n.ToString("N0");
     }
 
     static string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "position.txt");
@@ -583,7 +596,7 @@ partial class Meter : Window
         autoButton.Width = 96;
         var modeGrid = G(26);
         autoButton.Child = modeGrid;
-        modeLabel = T("自动收起", 12, dim);
+        modeLabel = T(Lang.Pick("自动收起", "Auto-hide"), 12, dim);
         Put(modeGrid, modeLabel, 5);
         switchBack = Box("#485868", 8);
         switchBack.Height = 15;
@@ -595,7 +608,7 @@ partial class Meter : Window
         switchBack.Child = nub;
         Put(modeGrid, switchBack, 5, true);
         Put(big, autoButton, 99, true);
-        Put(big, Btn("M2 5H5M9 5H16M2 13H9M13 13H16M5 5A2 2 0 1 0 9 5A2 2 0 1 0 5 5M9 13A2 2 0 1 0 13 13A2 2 0 1 0 9 13", "用量监控设置", () => ToggleSettings(!settingsOpen)), 198, true);
+        Put(big, Btn("M2 5H5M9 5H16M2 13H9M13 13H16M5 5A2 2 0 1 0 9 5A2 2 0 1 0 5 5M9 13A2 2 0 1 0 13 13A2 2 0 1 0 9 13", Lang.Pick("用量监控设置", "Settings"), () => ToggleSettings(!settingsOpen)), 198, true);
         pin = Btn(pinPath, "", () =>
         {
             Topmost = !Topmost;
@@ -603,7 +616,7 @@ partial class Meter : Window
             Save();
         });
         Put(big, pin, 62, true);
-        Put(big, Btn("M3 12L9 6 15 12", "立即收起", () =>
+        Put(big, Btn("M3 12L9 6 15 12", Lang.Pick("立即收起", "Collapse"), () =>
         {
             manualFold = true;
             Slide(true);
@@ -629,7 +642,7 @@ partial class Meter : Window
         face.Background = Brushes.Transparent;
         card.Children.Add(face);
         face.Cursor = Cursors.Hand;
-        face.ToolTip = "点击查看 Codex 账号额度和重置时间";
+        face.ToolTip = Lang.Pick("点击查看 Codex 账号额度和重置时间", "Open your Codex usage and reset times");
         Press(face, () =>
         {
             try
@@ -659,7 +672,7 @@ partial class Meter : Window
         numberLayer.Children.Add(percent);
         var details = G(108);
         face.Children.Add(details);
-        label = T("周额度剩余", 15, white, true);
+        label = T(Lang.Pick("周额度剩余", "Weekly quota left"), 15, white, true);
         Put(details, label, 116, false, -51);
         reset = T("", 12.5, dim);
         Put(details, reset, 116, false, 0);
@@ -706,13 +719,13 @@ partial class Meter : Window
         active.Width = 52;
         active.RenderTransform = selector;
         Put(pane, active, 3);
-        dayText = T("今日", 12.5, mint, true);
-        pinText = T("置顶", 12.5, white, true);
-        allText = T("累计", 12.5, white, true);
-        dayTab = Tab(dayText, 0, "当前置顶会话今天的用量");
-        allTab = Tab(allText, 2, "当前置顶和曾经置顶的用量，同一会话只计一次");
+        dayText = T(Lang.Pick("今日", "Today"), 12.5, mint, true);
+        pinText = T(Lang.Pick("置顶", "Pinned"), 12.5, white, true);
+        allText = T(Lang.Pick("累计", "Total"), 12.5, white, true);
+        dayTab = Tab(dayText, 0, Lang.Pick("当前置顶会话今天的用量", "Today's usage for currently pinned threads"));
+        allTab = Tab(allText, 2, Lang.Pick("当前置顶和曾经置顶的用量，同一会话只计一次", "Current and former pins, counted once per thread"));
         Put(pane, dayTab, 3);
-        Put(pane, Tab(pinText, 1, "只看当前置顶会话的累计用量"), 56);
+        Put(pane, Tab(pinText, 1, Lang.Pick("只看当前置顶会话的累计用量", "All-time usage for currently pinned threads")), 56);
         Put(pane, allTab, 109);
         scroll = new ScrollViewer
         {
@@ -737,7 +750,7 @@ partial class Meter : Window
         foot.Children.Add(divider);
         stamp = T("", 11.5, dim);
         Put(foot, stamp, 3);
-        refresh = Btn("M15 8 A6 6 0 1 0 14 13 M15 3V8H10", "刷新项目和账号额度", () => Refresh(true));
+        refresh = Btn("M15 8 A6 6 0 1 0 14 13 M15 3V8H10", Lang.Pick("刷新项目和账号额度", "Refresh usage and quota"), () => Refresh(true));
         Put(foot, refresh, 0, true);
         compact = Box("#101D28", 26);
         compact.BorderThickness = new Thickness(1);
@@ -797,7 +810,8 @@ partial class Meter : Window
         sep.Height = 18;
         sep.Width = 1;
         Put(small, sep, 102);
-        miniInfo = T("", 12, white, true);
+        miniInfo = T("", Lang.English ? 11 : 12, white, true);
+        miniInfo.MaxWidth = 95;
         Put(small, miniInfo, 114);
         var chevron = Sign("M3.5 6L9 11.5 14.5 6", mint);
         chevron.RenderTransformOrigin = new Point(.5, .5);
@@ -940,8 +954,8 @@ partial class Meter : Window
     void UpdateSwitch()
     {
         pin.Child = Sign(pinPath, Topmost ? mint : dim);
-        pin.ToolTip = Topmost ? "取消窗口置顶" : "窗口置顶";
-        autoButton.ToolTip = auto ? "移开鼠标后自动收起，点击桌面空白处立即收起" : "移开鼠标保持展开，点击桌面空白处立即收起";
+        pin.ToolTip = Topmost ? Lang.Pick("取消窗口置顶", "Stop keeping on top") : Lang.Pick("窗口置顶", "Keep on top");
+        autoButton.ToolTip = auto ? Lang.Pick("移开鼠标后自动收起，点击桌面空白处立即收起", "Hide on mouse leave. Click empty desktop space to hide now.") : Lang.Pick("移开鼠标保持展开，点击桌面空白处立即收起", "Stay open on mouse leave. Click empty desktop space to hide.");
         switchBack.Background = B(auto ? "#2DAC91" : "#4B5A6B");
         modeLabel.Foreground = B(auto ? white : dim);
         Ease(knob, TranslateTransform.XProperty, auto ? 14 : 2, 160);
@@ -1003,9 +1017,9 @@ partial class Meter : Window
         var view = VisibleRows();
         int active = view.Count(r => !r.History), past = view.Count - active;
         long sum = SumTokens();
-        caption.Text = Mode == 2 ? "置顶 " + active + "  ·  历史 " + past : (today ? "今日置顶  ·  " : "当前置顶  ·  ") + active;
+        caption.Text = Mode == 2 ? Lang.Pick("置顶 ", "Pinned ") + active + Lang.Pick("  ·  历史 ", "  ·  Past ") + past : (today ? Lang.Pick("今日置顶  ·  ", "Today · Pinned  ") : Lang.Pick("当前置顶  ·  ", "Pinned  ")) + active;
         Pop(totals, N(sum));
-        totals.ToolTip = Exact(sum) + " tokens（含缓存输入）" + (Mode == 2 ? "\n当前置顶  " + Exact(view.Where(r => !r.History).Sum(r => r.Total)) + "\n历史置顶  " + Exact(view.Where(r => r.History).Sum(r => r.Total)) + "\n取消置顶时保留最后读数，重新置顶不重复计入。" : "") + (Scope().Any(r => Count(r) < 0) ? "\n有会话缺少用量记录，未计入合计。" : "");
+        totals.ToolTip = Exact(sum) + Lang.Pick(" tokens（含缓存输入）", " tokens including cached input") + (Mode == 2 ? Lang.Pick("\n当前置顶  ", "\nPinned  ") + Exact(view.Where(r => !r.History).Sum(r => r.Total)) + Lang.Pick("\n历史置顶  ", "\nPast pins  ") + Exact(view.Where(r => r.History).Sum(r => r.Total)) + Lang.Pick("\n取消置顶时保留最后读数，重新置顶不重复计入。", "\nUnpinning keeps the last reading. Repinning counts the same thread once.") : "") + (Scope().Any(r => Count(r) < 0) ? Lang.Pick("\n有会话缺少用量记录，未计入合计。", "\nThreads without usage records are excluded.") : "");
         dayText.Foreground = B(Mode == 0 ? mint : dim);
         pinText.Foreground = B(Mode == 1 ? mint : dim);
         allText.Foreground = B(Mode == 2 ? mint : dim);
@@ -1045,7 +1059,7 @@ partial class Meter : Window
                 entry.box.MouseEnter += (o, e) =>
                 {
                     Ease(stretch, ScaleTransform.ScaleYProperty, 1.6, 160);
-                    stamp.Text = entry.r.History ? "历史置顶    " + Exact(entry.r.Total) + " tokens" : "今日 " + Exact(entry.r.Today) + "    累计 " + Exact(entry.r.Total);
+                    stamp.Text = entry.r.History ? Lang.Pick("历史置顶    ", "Past pins    ") + Exact(entry.r.Total) + " tokens" : Lang.Pick("今日 ", "Today ") + Exact(entry.r.Today) + Lang.Pick("    累计 ", "    Total ") + Exact(entry.r.Total);
                 };
                 entry.box.MouseLeave += (o, e) =>
                 {
@@ -1090,7 +1104,7 @@ partial class Meter : Window
                 ToolTipService.SetShowDuration(entry.box, 45000);
             }
 
-            entry.name.Text = (r.History ? "历史 · " : "") + r.Name;
+            entry.name.Text = (r.History ? Lang.Pick("历史 · ", "Past · ") : "") + r.Name;
             entry.name.Foreground = B(r.History ? dim : white);
             long count = Count(r);
             entry.length = count <= 0 ? 0 : Math.Max(2, 64.0 * count / max);
@@ -1102,11 +1116,11 @@ partial class Meter : Window
             entry.val.Foreground = ink;
             if (grew && motion)
                 ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(((SolidColorBrush)B(mint)).Color, ink.Color, TimeSpan.FromMilliseconds(1400)));
-            entry.box.ToolTip = r.Name + (r.History ? "\n历史置顶 · 保留用量  " + Exact(r.Total) : "\n今日  " + Exact(r.Today) + "     累计  " + Exact(r.Total)) + (r.Snapshot ? "\n正在使用上次记录" : "") + "\n累计输入  " + Exact(r.Input) + "\n其中缓存  " + Exact(r.Cache) + "\n累计输出  " + Exact(r.Output);
+            entry.box.ToolTip = r.Name + (r.History ? Lang.Pick("\n历史置顶 · 保留用量  ", "\nLast pinned total  ") + Exact(r.Total) : Lang.Pick("\n今日  ", "\nToday  ") + Exact(r.Today) + Lang.Pick("     累计  ", "     Total  ") + Exact(r.Total)) + (r.Snapshot ? Lang.Pick("\n正在使用上次记录", "\nShowing the last known reading") : "") + Lang.Pick("\n累计输入  ", "\nInput  ") + Exact(r.Input) + Lang.Pick("\n其中缓存  ", "\nOf which cached  ") + Exact(r.Cache) + Lang.Pick("\n累计输出  ", "\nOutput  ") + Exact(r.Output);
         }
 
         if (view.Count == 0)
-            listing.Children.Add(T(last == DateTime.MinValue ? "正在读取本地记录…" : "请在 Codex 中置顶会话，或等待用量更新", 12, dim));
+            listing.Children.Add(T(last == DateTime.MinValue ? Lang.Pick("正在读取本地记录…", "Reading local data…") : Lang.Pick("请在 Codex 中置顶会话，或等待用量更新", "Pin a thread in Codex or wait for usage to update."), 12, dim));
         Status();
         ShowLimit();
     }
@@ -1114,9 +1128,9 @@ partial class Meter : Window
     void Status()
     {
         var unknown = Scope().Where(r => Count(r) < 0).ToList();
-        string prefix = unknown.Count > 0 ? unknown.Count + " 条未计入  ·  " : Scope().Any(r => r.Snapshot) ? "含上次记录  ·  " : "";
-        stamp.ToolTip = unknown.Count == 0 ? null : "缺少可核实用量的会话\n" + String.Join("\n", unknown.Select(r => r.Id));
-        stamp.Text = error != "" ? error : last == DateTime.MinValue ? "正在读取本机记录" : prefix + "本机 " + last.ToString("HH:mm:ss") + "   ·   每 5 秒更新";
+        string prefix = unknown.Count > 0 ? unknown.Count + Lang.Pick(" 条未计入  ·  ", " excluded  ·  ") : Scope().Any(r => r.Snapshot) ? Lang.Pick("含上次记录  ·  ", "Saved data  ·  ") : "";
+        stamp.ToolTip = unknown.Count == 0 ? null : Lang.Pick("缺少可核实用量的会话\n", "No verified usage for these threads\n") + String.Join("\n", unknown.Select(r => r.Id));
+        stamp.Text = error != "" ? error : last == DateTime.MinValue ? Lang.Pick("正在读取本机记录", "Reading local data…") : prefix + Lang.Pick("本机 ", "Local ") + last.ToString("HH:mm:ss") + Lang.Pick("   ·   每 5 秒更新", "   ·   Every 5 s");
         stamp.Foreground = B(error == "" ? dim : warm);
     }
 
@@ -1125,11 +1139,11 @@ partial class Meter : Window
         bool valid = quota != null && quota.End > DateTime.Now;
         string val = valid ? quota.Left.ToString("0.#") + "%" : "—";
         bool stale = failed || valid && (DateTime.Now - quota.At).TotalMinutes > 2;
-        string info = (today ? "今日 " : pinnedOnly ? "置顶 " : "累计 ") + (last == DateTime.MinValue ? "—" : N(SumTokens()));
-        Pop(miniInfo, error == "" ? info : "本地数据异常");
+        string info = (today ? Lang.Pick("今日 ", "Today ") : pinnedOnly ? Lang.Pick("置顶 ", "Pinned ") : Lang.Pick("累计 ", "Total ")) + (last == DateTime.MinValue ? "—" : N(SumTokens()));
+        Pop(miniInfo, error == "" ? info : Lang.Pick("本地数据异常", "Data error"));
         Pop(miniPct, val);
         miniPct.Foreground = B(stale || valid && quota.Left < 15 ? warm : white);
-        label.Text = valid ? quota.Label : "账号额度剩余";
+        label.Text = valid ? quota.Label : Lang.Pick("账号额度剩余", "Quota left");
         Pop(percent, val);
         foreach (var gauge in new[]
         {
@@ -1146,8 +1160,8 @@ partial class Meter : Window
                 Ease(gauge, Gauge.RatioProperty, to, 670);
         }
 
-        reset.Text = valid ? quota.Reset : failed ? "暂时无法读取额度" : "正在查询账号额度…";
-        side.Text = valid ? (stale ? "上次 " : "") + quota.At.ToString("HH:mm") + (stale ? " 更新 · 重试中" : " 更新") + (quota.Extra != "" ? "  ·  " + quota.Extra : "") : failed ? "稍后自动重试" : "";
+        reset.Text = valid ? quota.Reset : failed ? Lang.Pick("暂时无法读取额度", "Quota unavailable") : Lang.Pick("正在查询账号额度…", "Checking quota…");
+        side.Text = valid ? (stale ? Lang.Pick("上次 ", "Last ") : "") + quota.At.ToString("HH:mm") + (stale ? Lang.Pick(" 更新 · 重试中", " · Retry") : Lang.Pick(" 更新", "")) + (quota.Extra != "" ? "  ·  " + quota.Extra : "") : failed ? Lang.Pick("稍后自动重试", "Retrying soon") : "";
         side.Width = 207;
         side.Foreground = B(stale ? warm : mint);
         if (stale)
@@ -1650,7 +1664,7 @@ partial class Meter : Window
                 busy = false;
                 if (x.IsFaulted)
                 {
-                    error = "本地数据不可用，正在重试";
+                    error = Lang.Pick("本地数据不可用，正在重试", "Local data unavailable. Retrying…");
                     Status();
                     return;
                 }
@@ -1708,7 +1722,7 @@ partial class Meter : Window
         Background = null;
         Topmost = true;
         ShowActivated = false;
-        Title = "Codex 用量监控";
+        Title = Lang.Pick("Codex 用量监控", "Codex Meter");
         FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI");
         UseLayoutRounding = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);

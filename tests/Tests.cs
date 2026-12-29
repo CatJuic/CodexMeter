@@ -63,13 +63,13 @@ partial class Meter
         image.Render(element);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
-        using (var file = File.Create(Path.Combine("build", name + ".png")))
+        using (var file = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name + ".png")))
             encoder.Save(file);
     }
 
     internal static void Demo(LoginShortcut link)
     {
-        Tests.Check(N(-1) == "—" && N(9999) == "9999" && N(10000) == "1万" && N(100000000) == "1亿" && N(2147483648L) == "21.47亿", "Chinese units above Int32");
+        Tests.Check(N(-1) == "—" && N(9999) == Lang.Pick("9999", "10K") && N(10000) == Lang.Pick("1万", "10K") && N(100000000) == Lang.Pick("1亿", "100M") && N(2147483648L) == Lang.Pick("21.47亿", "2.15B"), "localized units above Int32");
         var m = new Meter(true);
         m.Content = null;
         m.startup = link;
@@ -82,42 +82,42 @@ partial class Meter
             new Row
             {
                 Id = "A",
-                Name = "城市天气看板",
+                Name = Lang.Pick("城市天气看板", "Weather dashboard"),
                 Total = 58200000,
                 Today = 310000
             },
             new Row
             {
                 Id = "B",
-                Name = "旅行相册",
+                Name = Lang.Pick("旅行相册", "Travel album"),
                 Total = 42190000,
                 Today = 182000
             },
             new Row
             {
                 Id = "C",
-                Name = "个人博客",
+                Name = Lang.Pick("个人博客", "Personal blog"),
                 Total = 24900000,
                 Today = 73500
             },
             new Row
             {
                 Id = "D",
-                Name = "阅读清单",
+                Name = Lang.Pick("阅读清单", "Reading list"),
                 Total = 12800000,
                 Today = 9180
             },
             new Row
             {
                 Id = "E",
-                Name = "图标设计",
+                Name = Lang.Pick("图标设计", "Icon design"),
                 Total = 9300000,
                 Today = 0
             },
             new Row
             {
                 Id = "F",
-                Name = "旧版主页",
+                Name = Lang.Pick("旧版主页", "Old homepage"),
                 Total = 17610000,
                 History = true
             }
@@ -125,12 +125,12 @@ partial class Meter
         m.last = DateTime.Now;
         m.quota = new Limits
         {
-            Label = "周额度剩余",
+            Label = Lang.Pick("周额度剩余", "Weekly quota left"),
             Left = 76,
             At = m.last,
             End = m.last.AddDays(2),
-            Reset = m.last.AddDays(2).ToString("M 月 d 日  HH:mm") + " 重置",
-            Extra = "5 小时剩余 92%"
+            Reset = m.last.AddDays(2).ToString(Lang.Pick("M 月 d 日  HH:mm", "'Resets' MMM d, HH:mm"), System.Globalization.CultureInfo.InvariantCulture) + Lang.Pick(" 重置", ""),
+            Extra = Lang.Pick("5 小时剩余 92%", "5 h · 92% left")
         };
         m.Settle();
         m.RenderRows();
@@ -144,6 +144,7 @@ partial class Meter
         m.BuildTile(false);
         m.SizeTile(112);
         m.PaintTile();
+        Tests.Check(m.tileWeekly.Text == "76%" && m.tileTotal.Text == Lang.Pick("1.65亿", "165M"), "localized taskbar readings");
         var frame = new Border
         {
             Background = StripColor("#202730"),
@@ -163,7 +164,7 @@ partial class Meter
         m.rows[0].Total += 2200000000L;
         m.today = m.pinnedOnly = false;
         Tests.Check(m.SumTokens() == 2365000000L, "64-bit cumulative total");
-        m.quota.Label = "每日额度剩余";
+        m.quota.Label = Lang.Pick("每日额度剩余", "Daily quota left");
         m.PaintTile();
         Tests.Check(m.tileWeekly.Text == "—", "no weekly estimate from a daily window");
     }

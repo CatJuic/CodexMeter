@@ -130,7 +130,7 @@ partial class Meter
         logo.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M4 8H6L7.5 5.5 9.5 10.5 11 8H12"), Stroke = tileInk, StrokeThickness = 1.15, StrokeLineJoin = PenLineJoin.Round });
         tileLabel = TileLine(grid, 1, 0, tileMuted, false);
         Grid.SetColumnSpan((Viewbox)tileLabel.Parent, 2);
-        TileLine(grid, 1, 1, tileMuted, false).Text = "累计";
+        TileLine(grid, 1, 1, tileMuted, false).Text = Lang.Pick("累计", "Total");
         tileWeekly = TileLine(grid, 2, 0, tileInk, true);
         tileTotal = TileLine(grid, 2, 1, tileInk, true);
         tileRoot.MouseEnter += (s, e) =>
@@ -167,7 +167,7 @@ partial class Meter
     void SizeTile(double width)
     {
         tileIcon.Visibility = width >= 106 ? Visibility.Visible : Visibility.Collapsed;
-        tileLabel.Text = width >= 81 ? "周剩余" : "周余";
+        tileLabel.Text = width >= 81 ? Lang.Pick("周剩余", "Wk left") : Lang.Pick("周余", "Wk");
         tileGrid.ColumnDefinitions[1].Width = new GridLength(27);
         ((Viewbox)tileWeekly.Parent).Margin = new Thickness(width >= 81 ? 12 : 0, 0, 0, 0);
     }
@@ -176,7 +176,7 @@ partial class Meter
     {
         if (tileRoot == null)
             return;
-        bool weekly = quota != null && quota.End > DateTime.Now && quota.Label == "周额度剩余";
+        bool weekly = quota != null && quota.End > DateTime.Now && quota.Label == Lang.Pick("周额度剩余", "Weekly quota left");
         bool stale = failed || weekly && (DateTime.Now - quota.At).TotalMinutes > 2;
         string pct = weekly ? (stale ? "~" : "") + quota.Left.ToString("0.#") + "%" : "—";
         long total = rows.Sum(r => Math.Max(0L, r.Total));
@@ -200,15 +200,15 @@ partial class Meter
         }
 
         tileTotal.Text = value;
-        string note = "Codex  ·  周剩余额度 " + pct + (weekly ? "  ·  " + quota.Reset : "") + "\n累计 " + (last == DateTime.MinValue ? "读取中" : Exact(total) + " tokens");
+        string note = Lang.Pick("Codex  ·  周剩余额度 ", "Codex  ·  Weekly quota left ") + pct + (weekly ? "  ·  " + quota.Reset : "") + Lang.Pick("\n累计 ", "\nTotal ") + (last == DateTime.MinValue ? Lang.Pick("读取中", "Reading…") : Exact(total) + " tokens");
         int unknown = rows.Count(r => r.Total < 0);
         if (unknown > 0)
-            note += "  ·  " + unknown + " 条未计入";
+            note += "  ·  " + unknown + Lang.Pick(" 条未计入", " excluded");
         if (stale || error.Length > 0)
-            note += "\n数据更新中，暂时显示上次读数";
-        tileRoot.ToolTip = note + "\n单击查看明细，右键打开设置";
+            note += Lang.Pick("\n数据更新中，暂时显示上次读数", "\nUpdating. Showing last known usage.");
+        tileRoot.ToolTip = note + Lang.Pick("\n单击查看明细，右键打开设置", "\nClick for details. Right-click for settings.");
         if (tray != null)
-            tray.Text = "Codex  ·  周余 " + pct + "  ·  累计 " + value;
+            tray.Text = Lang.Pick("Codex  ·  周余 ", "Codex  ·  Week ") + pct + Lang.Pick("  ·  累计 ", "  ·  Total ") + value;
     }
 
     void RemoveTile()
@@ -357,12 +357,12 @@ partial class Meter
     {
         if (tray == null)
             return;
-        menu.Items[0].Text = stripMode ? "显示用量面板" : "显示悬浮窗";
-        menu.Items[1].Text = stripMode ? "收起面板" : "收至托盘";
-        menu.Items[2].Text = "用量监控设置";
-        swapSurface.Text = stripMode ? "切回桌面悬浮窗" : "在任务栏显示用量";
+        menu.Items[0].Text = stripMode ? Lang.Pick("显示用量面板", "Show usage panel") : Lang.Pick("显示悬浮窗", "Show floating widget");
+        menu.Items[1].Text = stripMode ? Lang.Pick("收起面板", "Hide panel") : Lang.Pick("收至托盘", "Hide in tray");
+        menu.Items[2].Text = Lang.Pick("用量监控设置", "Settings");
+        swapSurface.Text = stripMode ? Lang.Pick("切回桌面悬浮窗", "Switch to floating widget") : Lang.Pick("在任务栏显示用量", "Show usage in taskbar");
         if (!stripMode)
-            tray.Text = "Codex 用量监控 · 单击显示，右键管理";
+            tray.Text = Lang.Pick("Codex 用量监控 · 单击显示，右键管理", "Codex Meter · Click to open, right-click for options");
         CloseHint();
     }
 

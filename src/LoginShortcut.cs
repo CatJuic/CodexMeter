@@ -6,7 +6,7 @@ using Microsoft.Win32;
 // Use the same per-user shortcut as the original installation. No second Run entry.
 sealed class LoginShortcut
 {
-    const string FileName = "Codex 用量监控.lnk";
+    static readonly string FileName = Lang.Pick("Codex 用量监控.lnk", "Codex Meter.lnk");
     readonly string folder, exe;
     readonly bool systemFolder;
     public LoginShortcut() : this(Environment.GetFolderPath(Environment.SpecialFolder.Startup), System.Reflection.Assembly.GetExecutingAssembly().Location)
@@ -25,7 +25,7 @@ sealed class LoginShortcut
         get
         {
             if (String.IsNullOrWhiteSpace(folder))
-                throw new IOException("找不到 Windows 启动目录");
+                throw new IOException(Lang.Pick("找不到 Windows 启动目录", "Windows Startup folder not found"));
             return Path.Combine(folder, FileName);
         }
     }
@@ -44,7 +44,7 @@ sealed class LoginShortcut
                 item.Arguments = "--taskbar";
                 item.WorkingDirectory = Path.GetDirectoryName(exe);
                 item.IconLocation = exe + ",0";
-                item.Description = "登录时直接在任务栏显示周剩余额度和累计 Token";
+                item.Description = Lang.Pick("登录时直接在任务栏显示周剩余额度和累计 Token", "Show weekly quota and total tokens in the taskbar at sign-in");
                 item.WindowStyle = 1;
                 item.Save();
             }
@@ -80,13 +80,13 @@ sealed class LoginShortcut
                 return false;
             if (!Matches(LinkPath, false))
             {
-                problem = "同名启动项冲突，未改动";
+                problem = Lang.Pick("同名启动项冲突，未改动", "Shortcut name in use");
                 return false;
             }
 
             if (DisabledByWindows())
             {
-                problem = "请在 Windows 启动应用中启用";
+                problem = Lang.Pick("请在 Windows 启动应用中启用", "Enable in Startup Apps");
                 return false;
             }
 
@@ -94,7 +94,7 @@ sealed class LoginShortcut
         }
         catch
         {
-            problem = "启动项读取失败，请重试";
+            problem = Lang.Pick("启动项读取失败，请重试", "Cannot read shortcut");
             return false;
         }
     }
@@ -112,7 +112,7 @@ sealed class LoginShortcut
             {
                 if (DisabledByWindows())
                 {
-                    problem = "请在 Windows 启动应用中启用";
+                    problem = Lang.Pick("请在 Windows 启动应用中启用", "Enable in Startup Apps");
                     return false;
                 }
 
@@ -139,11 +139,11 @@ sealed class LoginShortcut
         }
         catch
         {
-            problem = "更新失败，请重试";
+            problem = Lang.Pick("更新失败，请重试", "Could not save. Retry");
         }
 
         bool actual = Read(out issue);
-        problem = issue ?? (actual == enable ? null : "更新失败，请重试");
+        problem = issue ?? (actual == enable ? null : Lang.Pick("更新失败，请重试", "Could not save. Retry"));
         return actual;
     }
 }

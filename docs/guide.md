@@ -82,10 +82,11 @@ Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.0.0-win-x64.zip
 - **usage-history.json** 和可能出现的 **.bak** 备份保存会话 ID 与计数，不保存对话正文或会话名。**.new** 是写入过程中的临时文件。请不要上传这些文件或分享整个运行目录。
 - **切换账号**时，程序目录里的历史不会自动按账号分开。若需严格区分，请使用各自独立的 Codex 数据目录和监控文件夹，先退出旧实例再启动另一个。
 - **更新**前先退出监控并备份上述文件，再把新版文件解压到原目录。若要搬家，先在旧路径关闭自启动，再退出、移动，最后从新位置重新开启自启动。
+- **切换语言**时，请先在原版关闭开机自启动，从托盘退出并备份设置与历史。把另一语言版本解压到原程序目录并替换程序，再按需开启自启动。中英文版的用量历史和设置格式一致。[英文版与英文说明](https://github.com/CatJuic/CodexMeter/blob/main/README.en.md)
 - **卸载**时先关闭开机自启动，从托盘退出。若想保留累计数据，请先备份历史文件。最后删除单独解压的监控目录即可，无需删除 Codex 自身的任何文件。
 
 ## 07　许可与项目
 
-本工具由 CatJuic 独立发布。个人和公司均可免费用于工作。可按许可免费修改、分享。未经授权不得转卖原版或修改版、打包收费或做成收费服务。完整条款见随包 LICENSE 和[仓库许可协议](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE)。
+本工具由 CatJuic 独立发布。个人和公司均可免费用于工作。可按许可免费修改、分享。未经授权不得转卖原版或修改版、打包收费或做成收费服务。完整条款见随包 LICENSE.txt 和[仓库许可协议](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE)。
 
 [查看源码](https://github.com/CatJuic/CodexMeter) · [下载其他版本](https://github.com/CatJuic/CodexMeter/releases)
