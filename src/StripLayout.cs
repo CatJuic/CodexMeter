@@ -112,37 +112,84 @@ static class StripLayout
         return child;
     }
 
-    internal static string LayoutKey(IntPtr shell)
+    // Read native bounds synchronously. The tray can move before the widget next to it does.
+    internal sealed class Frame
     {
-        var fingerprint = new StringBuilder().Append(shell).Append(Box(shell)).Append(GetDpiForWindow(shell));
+        public IntPtr Shell;
+        public Rectangle Bar, Band, Tray;
+        public double Scale;
+        public readonly List<Rectangle> Occupied = new List<Rectangle>();
+        public readonly HashSet<IntPtr> Handles = new HashSet<IntPtr>();
+        public readonly HashSet<int> Processes = new HashSet<int>();
+
+        public bool SameBar(Frame other)
+        {
+            return other != null && Shell == other.Shell && Bar == other.Bar && Scale == other.Scale;
+        }
+
+        public int TrayEdge()
+        {
+            if (Tray.IsEmpty) return 0;
+            int edge = Tray.Left;
+            // The notification area often moves one icon before its neighbor follows.
+            // Treat both rectangles as one group throughout that transition.
+            int tolerance = (int)Math.Ceiling(96 * Scale);
+            foreach (var r in Occupied.OrderByDescending(r => r.Right))
+            {
+                if (r == Band || r.Right < edge - tolerance || r.Left >= edge) continue;
+                edge = r.Left;
+            }
+            return edge;
+        }
+
+        // Win11's XAML buttons extend past the Win32 band. Protect the old and
+        // projected extents while a background measurement catches up.
+        public List<Rectangle> WithButtons(Frame measured, List<Rectangle> buttons)
+        {
+            var busy = new List<Rectangle>(Occupied);
+            busy.AddRange(buttons);
+            if (!Band.IsEmpty && !measured.Band.IsEmpty && Band != measured.Band)
+            {
+                int edge = measured.TrayEdge();
+                int dx = Math.Min(0, Band.Left - measured.Band.Left);
+                // Centered task buttons can grow on both sides even when
+                // Explorer reports an unchanged width for the native band.
+                int dr = Math.Max(-dx, Band.Right - measured.Band.Right);
+                foreach (var b in buttons)
+                    if (b.Right >= measured.Band.Left - 64 * Scale && (edge == 0 || b.Left < edge))
+                        busy.Add(Rectangle.FromLTRB(b.Left + dx, b.Top, b.Right + dr, b.Bottom));
+            }
+            return busy;
+        }
+    }
+
+    internal static Frame Capture(IntPtr shell)
+    {
+        var bar = Box(shell);
+        double scale = GetDpiForWindow(shell) / 96.0;
+        if (bar.Height < 28 || bar.Width < bar.Height || bar.Height > 220 || scale <= 0) return null;
+        var frame = new Frame { Shell = shell, Bar = bar, Scale = scale };
+        frame.Handles.Add(shell);
+        frame.Processes.Add(Pid(shell));
         foreach (var w in Windows(shell))
         {
             string kind = Kind(w);
-            if (kind == "TrayNotifyWnd" || kind == "#32770" || kind == "ReBarWindow32" || kind == "MSTaskSwWClass")
-                fingerprint.Append(Box(w));
+            if (kind != "TrayNotifyWnd" && kind != "#32770" && kind != "ReBarWindow32" && kind != "MSTaskSwWClass") continue;
+            frame.Handles.Add(w);
+            frame.Processes.Add(Pid(w));
+            var r = Box(w);
+            if (!r.IntersectsWith(bar) || r.Width >= bar.Width * .85) continue;
+            if (kind == "TrayNotifyWnd") frame.Tray = r;
+            if (kind == "MSTaskSwWClass" || (kind == "ReBarWindow32" && frame.Band.IsEmpty)) frame.Band = r;
+            frame.Occupied.Add(r);
         }
-
-        return fingerprint.ToString();
+        return frame;
     }
 
-    public static Rectangle Slot(IntPtr shell)
+    internal static List<Rectangle> Buttons(Frame frame)
     {
-        var bar = Box(shell);
-        if (bar.Height < 28 || bar.Width < bar.Height || bar.Height > 220)
-            return Rectangle.Empty;
-        double scale = GetDpiForWindow(shell) / 96.0;
         var occupied = new List<Rectangle>();
-        foreach (var w in Windows(shell))
-        {
-            var rect = Box(w);
-            if (!rect.IntersectsWith(bar) || rect.Width >= bar.Width * .85)
-                continue;
-            var kind = Kind(w);
-            if (kind == "TrayNotifyWnd" || kind == "#32770" || kind == "ReBarWindow32" || kind == "MSTaskSwWClass")
-                occupied.Add(rect);
-        }
-
-        var root = AutomationElement.FromHandle(shell);
+        var root = AutomationElement.FromHandle(frame.Shell);
         var request = new CacheRequest();
         request.Add(AutomationElement.BoundingRectangleProperty);
         request.AutomationElementMode = AutomationElementMode.None;
@@ -152,33 +199,153 @@ static class StripLayout
             foreach (AutomationElement button in buttons)
             {
                 var b = button.Cached.BoundingRectangle;
-                if (!b.IsEmpty && b.Width > 0 && b.Width < bar.Width * .8)
-                    occupied.Add(Rectangle.FromLTRB((int)b.Left, (int)b.Top, (int)Math.Ceiling(b.Right), (int)Math.Ceiling(b.Bottom)));
+                if (b.IsEmpty || b.Width <= 0 || b.Width >= frame.Bar.Width * .8) continue;
+                var rect = Rectangle.FromLTRB((int)Math.Floor(b.Left), (int)Math.Floor(b.Top), (int)Math.Ceiling(b.Right), (int)Math.Ceiling(b.Bottom));
+                // Tray buttons are already covered by the live TrayNotifyWnd bounds.
+                if (rect.IntersectsWith(frame.Bar) && (frame.Tray.IsEmpty || rect.Left < frame.Tray.Left))
+                    occupied.Add(rect);
             }
         }
-
-        return Gap(bar, occupied, scale);
+        return occupied;
     }
 
-    internal static Rectangle Gap(Rectangle bar, List<Rectangle> occupied, double scale)
+    internal static Rectangle Gap(Rectangle bar, List<Rectangle> occupied, double scale, int edge = 0, int guard = 0)
     {
-        int gap = (int)Math.Ceiling(4 * scale), width = (int)Math.Round(112 * scale), height = Math.Min(bar.Height, (int)Math.Round(38 * scale));
-        int min = (int)Math.Ceiling(76 * scale), last = bar.Left + gap;
-        var slots = new List<Rectangle>();
+        int gap = (int)Math.Ceiling(4 * scale), width = (int)Math.Round(112 * scale);
+        int height = Math.Min(bar.Height, (int)Math.Round(38 * scale));
+        int min = (int)Math.Ceiling(52 * scale), last = bar.Left + gap;
+        Rectangle best = Rectangle.Empty;
         foreach (var r in occupied.Where(v => v.IntersectsWith(bar)).OrderBy(v => v.Left))
         {
-            int space = r.Left - last - gap;
-            if (space >= min)
+            int right = r.Left - gap;
+            int safe = right - (r.Left == edge ? guard : 0);
+            if (safe - last >= min)
             {
-                int size = Math.Min(width, space);
-                slots.Add(new Rectangle(r.Left - gap - size, bar.Top + (bar.Height - height) / 2, size, height));
+                int size = Math.Min(width, safe - last);
+                best = new Rectangle(safe - size, bar.Top + (bar.Height - height) / 2, size, height);
             }
-
+            else if (right - last >= min)
+            {
+                // On a first launch with the mic already on, the actual gap
+                // may fit the labels even if a second tray icon would not.
+                int size = Math.Min(right - last, (int)Math.Ceiling(72 * scale));
+                best = new Rectangle(last, bar.Top + (bar.Height - height) / 2, size, height);
+            }
             last = Math.Max(last, r.Right + gap);
         }
+        return best;
+    }
 
-        if (slots.Count == 0)
-            return Rectangle.Empty;
-        return slots.OrderByDescending(s => s.Right).First();
+    // Stabilize the meter against a transient notification-area icon. The most
+    // open edge is the reference, so a 32-DIP change consumes the buffer only once.
+    internal sealed class Placement
+    {
+        Frame previous;
+        int openEdge;
+        Rectangle target, from;
+        long changed, glideStart;
+        public bool Animating { get; private set; }
+
+        public Rectangle Next(Frame frame, List<Rectangle> busy, Rectangle current, long now, bool motion)
+        {
+            bool reset = !frame.SameBar(previous);
+            int edge = frame.TrayEdge();
+            // Explorer can announce an incoming icon before the neighboring
+            // widget catches up. Protect its projected edge on that first event.
+            if (!reset && !frame.Tray.IsEmpty && !previous.Tray.IsEmpty && frame.Tray.Left < previous.Tray.Left)
+            {
+                int span = previous.Tray.Left - previous.TrayEdge();
+                int projected = frame.Tray.Left - span;
+                if (span > 0 && projected < edge && projected > frame.Bar.Left)
+                {
+                    busy = new List<Rectangle>(busy)
+                    {
+                        Rectangle.FromLTRB(projected, frame.Bar.Top, edge, frame.Bar.Bottom)
+                    };
+                    edge = projected;
+                }
+            }
+            previous = frame;
+            int reserve = (int)Math.Ceiling(32 * frame.Scale);
+            if (reset || edge == 0) openEdge = edge;
+            openEdge = Math.Min(edge + reserve, Math.Max(openEdge, edge));
+            int guard = edge == 0 ? 0 : Math.Max(0, reserve - (openEdge - edge));
+            var next = Gap(frame.Bar, busy, frame.Scale, edge, guard);
+            Animating = false;
+            if (reset || next != target)
+            {
+                target = next;
+                from = current;
+                changed = now;
+                glideStart = -1;
+            }
+            int pad = (int)Math.Ceiling(4 * frame.Scale);
+            var clearance = Rectangle.Inflate(current, pad, 0);
+            if (reset || current == next || current.IsEmpty || next.IsEmpty ||
+                !frame.Bar.Contains(current) || busy.Any(b => b.IntersectsWith(clearance)))
+            {
+                from = next;
+                return next;
+            }
+
+            // A smaller gap requires an immediate correction. Only reclaim
+            // free space after it stays available, never slide over occupied icons.
+            if (now - changed < 1100) return current;
+            if (glideStart < 0) glideStart = now;
+            long elapsed = now - glideStart;
+            if (!motion || elapsed >= 180 || from == next || from.IsEmpty ||
+                !from.IntersectsWith(next) || busy.Any(b => b.IntersectsWith(Rectangle.Inflate(Rectangle.Union(from, next), pad, 0))))
+                return next;
+
+            double t = 1 - Math.Pow(1 - elapsed / 180.0, 3);
+            int left = (int)Math.Round(from.Left + (next.Left - from.Left) * t);
+            int width = (int)Math.Round(from.Width + (next.Width - from.Width) * t);
+            Animating = true;
+            return new Rectangle(left, next.Top, width, next.Height);
+        }
+    }
+
+    // Listen only for window geometry changes in the taskbar's own processes.
+    // Callbacks arrive on the installing dispatcher. Never measure inside a callback.
+    internal sealed class Watch : IDisposable
+    {
+        const uint Location = 0x800B, SkipOwnProcess = 2;
+        delegate void Handler(IntPtr hook, uint evt, IntPtr hwnd, int obj, int child, uint thread, uint time);
+        [DllImport("user32.dll")]
+        static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, Handler callback, int pid, int thread, uint flags);
+        [DllImport("user32.dll")]
+        static extern bool UnhookWinEvent(IntPtr hook);
+
+        readonly Dictionary<int, IntPtr> hooks = new Dictionary<int, IntPtr>();
+        readonly Handler callback;
+        HashSet<IntPtr> windows;
+        public Watch(Action moved)
+        {
+            callback = (hook, evt, hwnd, obj, child, thread, time) =>
+            {
+                if (obj == 0 && child == 0 && windows != null && windows.Contains(hwnd)) moved();
+            };
+        }
+
+        public void Update(Frame frame)
+        {
+            windows = frame.Handles;
+            foreach (int pid in hooks.Keys.Where(id => !frame.Processes.Contains(id)).ToArray())
+            {
+                if (hooks[pid] != IntPtr.Zero) UnhookWinEvent(hooks[pid]);
+                hooks.Remove(pid);
+            }
+            foreach (int pid in frame.Processes)
+                if (pid > 0 && !hooks.ContainsKey(pid))
+                    hooks[pid] = SetWinEventHook(Location, Location, IntPtr.Zero, callback, pid, 0, SkipOwnProcess);
+        }
+
+        public void Dispose()
+        {
+            windows = null;
+            foreach (var hook in hooks.Values)
+                if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+            hooks.Clear();
+        }
     }
 }

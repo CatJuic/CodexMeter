@@ -16,6 +16,84 @@ static class Tests
         Console.WriteLine("PASS " + name);
     }
 
+    static StripLayout.Frame Frame(int appRight, int monitorLeft, int trayLeft, double scale)
+    {
+        var bar = new Rectangle(0, 1380, 2560, 60);
+        var frame = new StripLayout.Frame
+        {
+            Bar = bar,
+            Scale = scale,
+            Tray = new Rectangle(trayLeft, bar.Y, bar.Right - trayLeft, bar.Height),
+            Band = new Rectangle(755, bar.Y, appRight - 755, bar.Height)
+        };
+        frame.Occupied.Add(frame.Band);
+        frame.Occupied.Add(frame.Tray);
+        frame.Occupied.Add(new Rectangle(monitorLeft, bar.Y + 10, 197, 40));
+        return frame;
+    }
+
+    static void TaskbarChanges()
+    {
+        // The tray icon arrives first. The adjacent speed widget follows a few frames later.
+        foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+        {
+            int shift = (int)(32 * scale);
+            var plan = new StripLayout.Placement();
+            var normal = Frame(1740, 2004, 2199, scale);
+            var recording = Frame(1740, 2004 - shift, 2199 - shift, scale);
+            var states = new[] { Frame(1740, 2004, 2199 - shift, scale), recording,
+                Frame(1740, 2004 - shift, 2199, scale), normal };
+            var initial = plan.Next(normal, normal.Occupied, Rectangle.Empty, 0, true);
+            bool steady = !initial.IsEmpty && initial.Right <= recording.TrayEdge() - 4 * scale;
+            var current = initial;
+            for (int i = 0; i < 80; i++)
+            {
+                var next = states[i % states.Length];
+                current = plan.Next(next, next.Occupied, current, 2000L * i, true);
+                steady &= initial == current && !next.Occupied.Exists(current.IntersectsWith);
+            }
+            Check(steady, "stable across 20 microphone cycles at " + scale * 100 + "%");
+        }
+
+        var p = new StripLayout.Placement();
+        var f = Frame(1860, 2004, 2199, 1.25);
+        var first = p.Next(f, f.Occupied, Rectangle.Empty, 0, true);
+        var mic = Frame(1860, 1964, 2159, 1.25);
+        var second = p.Next(mic, mic.Occupied, first, 1500, true);
+        Check(first == second && second.Left == 1865 && second.Right == 1959, "94-pixel gap stays on the right");
+        var cold = new StripLayout.Placement().Next(mic, mic.Occupied, Rectangle.Empty, 0, true);
+        Check(cold.Left >= 1865 && cold.Right <= 1959, "first launch while recording");
+        var smaller = Frame(1888, 1964, 2159, 1.25);
+        var tight = p.Next(smaller, smaller.Occupied, second, 1510, true);
+        Check(tight.Left >= 1893 && tight.Width >= 65 && tight.Right <= 1959, "narrow gap keeps both numbers");
+        var wide = Frame(1730, 2004, 2199, 1.25);
+        var hold = p.Next(wide, wide.Occupied, tight, 1600, true);
+        var start = p.Next(wide, wide.Occupied, hold, 2700, true);
+        var mid = p.Next(wide, wide.Occupied, start, 2760, true);
+        var end = p.Next(wide, wide.Occupied, mid, 2880, true);
+        Check(hold == tight && start == hold && mid.Width > start.Width && mid.Width < end.Width &&
+            end.Width == 140 && mid.Right == end.Right, "stable delay and smooth recovery within one gap");
+        var burst = Frame(1730, 1890, 2085, 1.25);
+        var safety = p.Next(burst, burst.Occupied, end, 2890, true);
+        Check(!safety.IsEmpty && safety.Right <= 1885, "immediate avoidance beyond reserve");
+        var none = p.Next(burst, new List<Rectangle> { burst.Bar }, safety, 2900, true);
+        Check(none.IsEmpty, "fallback when all space is occupied");
+        // A second tray icon can arrive after the first has used all the reserve.
+        // Move on the notification-area signal, before the widget moves.
+        var pair = new StripLayout.Placement();
+        var idle = Frame(1860, 2044, 2239, 1.25);
+        var idleBox = pair.Next(idle, idle.Occupied, Rectangle.Empty, 0, true);
+        var one = pair.Next(f, f.Occupied, idleBox, 100, true);
+        var early = Frame(1860, 2004, 2159, 1.25);
+        var two = pair.Next(early, early.Occupied, one, 200, true);
+        var settled = pair.Next(mic, mic.Occupied, two, 275, true);
+        Check(one == idleBox && two == settled && two.Left >= 1865 && two.Right <= 1959, "two tray icons in succession");
+
+        var previousButtons = new List<Rectangle> { new Rectangle(1720, 1380, 175, 60) };
+        var combined = smaller.WithButtons(mic, previousButtons);
+        Check(combined.Exists(r => r.Right == 1923), "new app buttons protected during pending scan");
+    }
+
     [STAThread]
     static int Main()
     {
@@ -39,6 +117,7 @@ static class Tests
             var slot = StripLayout.Gap(bar, taken, 1);
             Check(slot.Width == 112 && slot.Right < 1360 && slot.Left > 960, "taskbar gap");
             Check(StripLayout.Gap(bar, new List<Rectangle> { bar }, 1.25).IsEmpty, "no space on taskbar");
+            TaskbarChanges();
             Meter.Demo(link);
             return 0;
         }

@@ -1,10 +1,10 @@
 # Codex Meter
 
-**简体中文** · [English](README.en.md) · [Download English edition](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.0/CodexMeter-v1.0.0-win-x64-en.zip)
+**简体中文** · [English](README.en.md) · [Download English edition](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.1/CodexMeter-v1.0.1-win-x64-en.zip)
 
 在 Windows 任务栏看 **本周还剩多少额度**，点一下就能看 **哪些置顶会话用掉了多少 Token**。也可以切换成桌面悬浮窗。
 
-[**下载 Windows x64 版**](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.0/CodexMeter-v1.0.0-win-x64.zip)　·　[图文教程](docs/guide.md)　·　[所有版本](https://github.com/CatJuic/CodexMeter/releases)　·　[使用许可](LICENSE)
+[**下载 Windows x64 版**](https://github.com/CatJuic/CodexMeter/releases/download/v1.0.1/CodexMeter-v1.0.1-win-x64.zip)　·　[图文教程](docs/guide.md)　·　[更新日志](CHANGELOG.md)　·　[所有版本](https://github.com/CatJuic/CodexMeter/releases)　·　[使用许可](LICENSE)
 
 <p>
   <img src="docs/taskbar.png" width="128" alt="任务栏中显示周剩余 76% 和累计 1.65 亿">
@@ -12,13 +12,15 @@
   <img src="docs/compact.png" width="240" alt="收起的桌面悬浮窗，左边拖动，右边展开">
 </p>
 
+**v1.0.1** 修复语音输入时网速栏与 Token 读数重叠、空间不足时读数来回跳位的问题。[查看改动和升级方法](CHANGELOG.md)
+
 ## 第一次使用
 
 1. 在 Windows 11 x64 上打开并登录 Codex 桌面版，置顶想跟踪的会话。
-2. 下载上方的 `CodexMeter-v1.0.0-win-x64.zip`，完整解压到自己有写入权限的固定文件夹。
+2. 下载上方的 `CodexMeter-v1.0.1-win-x64.zip`，完整解压到自己有写入权限的固定文件夹。
 3. 双击 `CodexMeter.exe`。默认只在主任务栏空位显示两行用量。单击看明细，右键打开设置。任务栏太挤时，请在时钟旁的 **∧** 里找监控图标。
 
-无需填写 API Key。首发版未做代码签名，请从本仓库的[发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.0)核对 SHA-256。下载包附中文离线教程。
+无需填写 API Key。本版未做代码签名，请从本仓库的[发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.1)核对 SHA-256。下载包附中文离线教程。
 
 ## 看懂面板
 
@@ -45,7 +47,7 @@
 
 ## 兼容性与隐私
 
-首发验证环境为 Windows 11 x64、.NET Framework 4.8 系列与 Windows 安装包版 Codex。程序以只读方式查询本机 Codex 数据库和会话日志，调用桌面版附带的 Codex 程序查询账号额度。额度查询需要联网。监控程序没有自己的遥测或上传服务器。
+验证环境为 Windows 11 x64、.NET Framework 4.8 系列与 Windows 安装包版 Codex。程序以只读方式查询本机 Codex 数据库和会话日志，调用桌面版附带的 Codex 程序查询账号额度。额度查询需要联网。监控程序没有自己的遥测或上传服务器。
 
 设置、会话 ID 和计数保存在程序目录。请勿公开上传运行后的整个文件夹。不同账号共用同一本地数据和程序目录时，历史记录可能混在一起。Codex 本地格式或 Windows 任务栏变更可能影响兼容性。
 

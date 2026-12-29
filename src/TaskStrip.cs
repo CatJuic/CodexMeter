@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -23,18 +24,24 @@ partial class Meter
 
     readonly DispatcherTimer layoutTimer = new DispatcherTimer
     {
-        Interval = TimeSpan.FromMilliseconds(820)
+        Interval = TimeSpan.FromMilliseconds(250)
     };
     HwndSource tile;
     Border tileRoot;
-    TextBlock tileWeekly, tileTotal, tileLabel;
+    TextBlock tileWeekly, tileTotal, tileLabel, totalLabel;
     Grid tileGrid;
     Canvas tileIcon;
     System.Windows.Shapes.Path tileArc;
     SolidColorBrush tileInk, tileAccent, tileMuted, tileHighlight;
     RectPx tileBounds;
-    string layoutKey;
-    int layoutVersion, checks;
+    readonly System.Diagnostics.Stopwatch layoutClock = System.Diagnostics.Stopwatch.StartNew();
+    StripLayout.Watch watch;
+    StripLayout.Placement placement = new StripLayout.Placement();
+    StripLayout.Frame measured;
+    List<RectPx> buttons;
+    long scanAfter, retryAfter;
+    int layoutVersion;
+    bool dockQueued;
     bool lightBar;
     System.Windows.Forms.ToolStripMenuItem swapSurface;
     static bool LightTaskbar()
@@ -130,7 +137,8 @@ partial class Meter
         logo.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M4 8H6L7.5 5.5 9.5 10.5 11 8H12"), Stroke = tileInk, StrokeThickness = 1.15, StrokeLineJoin = PenLineJoin.Round });
         tileLabel = TileLine(grid, 1, 0, tileMuted, false);
         Grid.SetColumnSpan((Viewbox)tileLabel.Parent, 2);
-        TileLine(grid, 1, 1, tileMuted, false).Text = Lang.Pick("累计", "Total");
+        totalLabel = TileLine(grid, 1, 1, tileMuted, false);
+        totalLabel.Text = Lang.Pick("累计", "Total");
         tileWeekly = TileLine(grid, 2, 0, tileInk, true);
         tileTotal = TileLine(grid, 2, 1, tileInk, true);
         tileRoot.MouseEnter += (s, e) =>
@@ -168,7 +176,10 @@ partial class Meter
     {
         tileIcon.Visibility = width >= 106 ? Visibility.Visible : Visibility.Collapsed;
         tileLabel.Text = width >= 81 ? Lang.Pick("周剩余", "Wk left") : Lang.Pick("周余", "Wk");
-        tileGrid.ColumnDefinitions[1].Width = new GridLength(27);
+        // Preserve both readings before giving up the right-hand gap.
+        bool labels = width >= 72;
+        tileLabel.Visibility = totalLabel.Visibility = labels ? Visibility.Visible : Visibility.Collapsed;
+        tileGrid.ColumnDefinitions[1].Width = new GridLength(labels ? 27 : 0);
         ((Viewbox)tileWeekly.Parent).Margin = new Thickness(width >= 81 ? 12 : 0, 0, 0, 0);
     }
 
@@ -216,7 +227,7 @@ partial class Meter
         var old = tile;
         tile = null;
         tileRoot = null;
-        layoutKey = null;
+        tileBounds = RectPx.Empty;
         if (old != null && !old.IsDisposed)
             old.Dispose();
     }
@@ -232,65 +243,122 @@ partial class Meter
         return IntPtr.Zero;
     }
 
-    async void DockTile()
+    void QueueLayout()
     {
-        if (measuring || !UseStrip || quitting)
-            return;
-        measuring = true;
+        if (dockQueued || !UseStrip || quitting || Dispatcher.HasShutdownStarted) return;
+        dockQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, (Action)(() =>
+        {
+            dockQueued = false;
+            DockTile();
+        }));
+    }
+
+    void StopLayout()
+    {
+        layoutVersion++;
+        if (watch != null) watch.Dispose();
+        watch = null;
+        measured = null;
+        buttons = null;
+        placement = new StripLayout.Placement();
+        scanAfter = retryAfter = 0;
+        RemoveTile();
+    }
+
+    async void MeasureButtons(StripLayout.Frame start)
+    {
         int version = layoutVersion;
+        measuring = true;
         try
         {
-            var shell = StripLayout.Shell();
-            if (shell == IntPtr.Zero || StripLayout.Box(shell).IsEmpty)
+            var positions = await Task.Run(() => StripLayout.Buttons(start));
+            if (version != layoutVersion || !UseStrip || quitting) return;
+            // Do not lose valid button bounds if Explorer is still starting.
+            if (positions.Count == 0)
             {
-                RemoveTile();
+                retryAfter = layoutClock.ElapsedMilliseconds + 600;
                 return;
             }
-
-            if (tile != null && (tile.IsDisposed || StripLayout.GetParent(tile.Handle) != shell))
-                RemoveTile();
-            string key = StripLayout.LayoutKey(shell);
-            if (layoutKey == key && ++checks < 15)
-                return;
-            checks = 0;
-            var next = await Task.Run(() => StripLayout.Slot(shell));
-            if (!UseStrip || quitting || version != layoutVersion || StripLayout.Shell() != shell)
-                return;
-            if (next.IsEmpty)
-            {
-                RemoveTile();
-                layoutKey = key;
-                return;
-            }
-
-            double scale = StripLayout.GetDpiForWindow(shell) / 96.0;
-            bool light = LightTaskbar();
-            if (tile != null && light != lightBar)
-                RemoveTile();
-            if (tile == null)
-            {
-                BuildTile(light);
-                SizeTile(next.Width / scale);
-                tile = StripLayout.Create(shell, next, tileRoot);
-                tile.AddHook(NoActivate);
-            }
-            else
-            {
-                SizeTile(next.Width / scale);
-                if (StripLayout.Box(tile.Handle) != next)
-                    StripLayout.Place(tile.Handle, shell, next);
-            }
-
-            tileBounds = next;
-            layoutKey = key;
+            bool verify = !start.SameBar(measured) || start.Band != measured.Band;
+            measured = start;
+            buttons = positions;
+            // Recheck once after Explorer finishes its own button animation.
+            scanAfter = layoutClock.ElapsedMilliseconds + (verify ? 350 : 10000);
+            if (tile != null && LightTaskbar() != lightBar) RemoveTile();
         }
         catch (Exception)
         {
-            RemoveTile();
+            // Keep the previous measurement. The native exclusion zones remain live.
+            if (version == layoutVersion) retryAfter = layoutClock.ElapsedMilliseconds + 800;
         }
         finally
         {
             measuring = false;
+            QueueLayout();
+        }
+    }
+
+    void DockTile()
+    {
+        if (!UseStrip || quitting) return;
+        try
+        {
+            // Read current bounds even during a slow accessibility query. The
+            // asynchronous result contains buttons only, never a tile position.
+            var frame = StripLayout.Capture(StripLayout.Shell());
+            if (frame == null)
+            {
+                if (watch != null) StopLayout();
+                return;
+            }
+            if (watch == null) watch = new StripLayout.Watch(QueueLayout);
+            watch.Update(frame);
+            if (tile != null && (tile.IsDisposed || StripLayout.GetParent(tile.Handle) != frame.Shell))
+                RemoveTile();
+
+            long now = layoutClock.ElapsedMilliseconds;
+            bool ready = frame.SameBar(measured);
+            if (!measuring && now >= retryAfter && (!ready || frame.Band != measured.Band || now >= scanAfter))
+                MeasureButtons(frame);
+            if (!ready)
+            {
+                if (tile != null) RemoveTile();
+                return;
+            }
+
+            var busy = frame.WithButtons(measured, buttons);
+            var current = tile == null ? RectPx.Empty : StripLayout.Box(tile.Handle);
+            var next = placement.Next(frame, busy, current, now, motion);
+            var cadence = TimeSpan.FromMilliseconds(placement.Animating ? 16 : 250);
+            if (layoutTimer.Interval != cadence) layoutTimer.Interval = cadence;
+            if (next.IsEmpty)
+            {
+                if (tile != null) RemoveTile();
+                return;
+            }
+
+            if (tile == null)
+            {
+                BuildTile(LightTaskbar());
+                SizeTile(next.Width / frame.Scale);
+                tile = StripLayout.Create(frame.Shell, next, tileRoot);
+                tile.AddHook(NoActivate);
+            }
+            else if (current != next)
+            {
+                if (current.Width != next.Width) SizeTile(next.Width / frame.Scale);
+                if (!StripLayout.Place(tile.Handle, frame.Shell, next))
+                {
+                    RemoveTile();
+                    return;
+                }
+            }
+            tileBounds = next;
+        }
+        catch (Exception)
+        {
+            StopLayout();
         }
     }
 
@@ -396,7 +464,7 @@ partial class Meter
         else
         {
             layoutTimer.Stop();
-            RemoveTile();
+            StopLayout();
             host.BeginAnimation(OpacityProperty, null);
             host.Opacity = 1;
             host.RenderTransform = Transform.Identity;
@@ -419,9 +487,8 @@ partial class Meter
         Closed += (o, e) =>
         {
             stripReady = false;
-            layoutVersion++;
             layoutTimer.Stop();
-            RemoveTile();
+            StopLayout();
         };
         if (UseStrip)
         {

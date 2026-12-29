@@ -1,20 +1,20 @@
 # Codex Meter user guide
 
-Windows 11 x64 · v1.0.0 · English portable edition
+Windows 11 x64 · v1.0.1 · English portable edition
 
 Pin a conversation in the Codex desktop app, start Codex Meter and click the two numbers on your taskbar to see the details. All screenshots in this guide use sample data.
 
 ## 01  Download and launch
 
 1. Sign in to the packaged Windows Codex desktop app. Open a local conversation and pin it. To compare projects, pin the conversations you use for each project.
-2. Open the [GitHub release](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.0) and download **CodexMeter-v1.0.0-win-x64-en.zip** under Assets. The Source code archives are for developers.
+2. Open the [GitHub release](https://github.com/CatJuic/CodexMeter/releases/tag/v1.0.1) and download **CodexMeter-v1.0.1-win-x64-en.zip** under Assets. The Source code archives are for developers.
 3. Right-click the ZIP, choose **Extract All** and select a dedicated folder where you have write access. Running from inside the archive can cause settings to be lost.
 4. Double-click **CodexMeter.exe**. You do not need administrator privileges or a separate API key. On first launch the app starts in the taskbar. Start at sign-in is off by default.
 
 This build is unsigned. To check the ZIP before opening it, open PowerShell in the download folder and run this command. Compare the complete hash with the English ZIP entry in SHA256SUMS.txt on the release page. If the values differ, stop and download it again from the repository.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.0.0-win-x64-en.zip
+Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.0.1-win-x64-en.zip
 ```
 
 ## 02  Find the meter
@@ -22,6 +22,8 @@ Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.0.0-win-x64-en.zip
 <img src="taskbar.png" width="128" alt="Taskbar with weekly quota and total tokens">
 
 The upper line shows how much of your weekly quota remains. The lower line shows total tokens across current and former pins. The meter looks for a gap in the primary taskbar. Its numbers stay the same when you change views in the panel.
+
+**When space gets tight**, the meter reserves room for tray icons such as the microphone. The logo and labels may disappear temporarily. The two numbers keep their usual meaning. The meter expands smoothly after the available space stays stable for about 1.1 seconds.
 
 - **Click** the numbers to open or close the panel. **Right-click** for settings. Hover to see details and reset time.
 - **No room on the taskbar?** Look under the **∧** button by the clock. Click the tray icon to restore the panel or right-click to switch to the floating widget. Running the same executable again also restores the panel.
@@ -88,4 +90,4 @@ Codex Meter reads local Codex settings, thread indexes and logs. Conversation ti
 
 Codex Meter is an independent project by CatJuic. Individuals and companies may use it for free at work, including paid work. You may modify and share it for free under the license. Resale, paid bundles and charging for access to the original or modified software require written permission. See LICENSE.txt in the ZIP or the [repository license](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE).
 
-[Source code](https://github.com/CatJuic/CodexMeter) · [Other releases](https://github.com/CatJuic/CodexMeter/releases)
+[Changelog](https://github.com/CatJuic/CodexMeter/blob/v1.0.1/CHANGELOG.en.md) · [Source code](https://github.com/CatJuic/CodexMeter) · [Other releases](https://github.com/CatJuic/CodexMeter/releases)
