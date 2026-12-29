@@ -1,0 +1,12 @@
+/build/
+/dist/
+.vs/
+*.exe
+*.lnk
+*.pdb
+*.zip
+*.sqlite*
+*.jsonl
+usage-history.json*
+position.txt
+runtime.txt

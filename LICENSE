@@ -1,0 +1,41 @@
+Codex Meter 源码公开许可协议 1.0
+Copyright © 2026 CatJuic
+
+本协议适用于随附的 Codex Meter 源码、可执行程序、图标和文档，以下统称“本软件”。本软件的著作权归各自的权利人所有。
+
+一、允许的使用
+
+个人、公司及其他组织均可免费运行、研究、复制和修改本软件，包括在日常工作、经营活动、商业项目和付费委托中将本软件作为内部工具使用。使用者可以出售自己的工作成果，前提是没有向客户收费提供本软件、本软件的修改版或其功能。
+
+二、免费分享
+
+允许免费分发原版或修改版，包括源码和编译后的程序。分发时须随附本协议全文，保留原有版权及许可声明，并让接收者继续享有本协议规定的权利及承担相同限制。修改版须清楚标明修改者和主要改动，不得冒充原作者发布的版本。
+
+三、禁止转售或包装收费
+
+未经相关权利人事先书面许可，不得直接或变相就本软件或其修改版收取费用，包括但不限于：
+1. 转售源码、程序、安装包或下载链接，或收取下载费、激活费、使用费或订阅费。
+2. 改名、换图标、重新编译或修改后收费提供，或将本软件随付费软件、插件、资源包、会员权益或其他收费产品捆绑分发，即使声称本软件部分免费。
+3. 将本软件的全部或部分功能包装成收费服务供他人访问，包括付费托管、在线接口及代运营的用量面板。
+
+上述限制针对向他人收费提供本软件或其功能，不限制第一条所允许的工作用途。
+
+四、其他事项
+
+本协议不授予任何第三方的商标、服务或软件的权利。未经明确授予的权利由权利人保留。不遵守本协议时，本协议授予的许可自动终止。
+
+本软件按现状提供。在适用法律允许的范围内，权利人不对软件适用性、兼容性、可用性或统计准确性作出保证，亦不承担因使用或无法使用本软件产生的损失。
+
+项目主页 https://github.com/CatJuic/CodexMeter
+
+English summary (the Chinese terms above govern)
+
+Individuals and companies may use, study, copy and modify Codex Meter for free,
+including as an internal tool for paid work. You may sell your own work products
+if you do not charge for this software or its features. Free redistribution is
+permitted with the copyright notices, this complete license and the same terms.
+Clearly identify modified versions, their authors and the main changes.
+Without prior written permission, you may not sell the original or modified
+software, bundle it with a paid offering, or charge for access to it or its
+features as a service. No third-party trademark rights are granted. Provided
+as is, without warranty, to the extent permitted by law.

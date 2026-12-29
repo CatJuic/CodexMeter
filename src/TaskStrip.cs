@@ -1,0 +1,440 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using RectPx = System.Drawing.Rectangle;
+
+partial class Meter
+{
+    bool stripMode = true, stripReady, measuring;
+    double savedX, savedY;
+    bool UseStrip
+    {
+        get
+        {
+            return stripMode && stripReady && !testing;
+        }
+    }
+
+    readonly DispatcherTimer layoutTimer = new DispatcherTimer
+    {
+        Interval = TimeSpan.FromMilliseconds(820)
+    };
+    HwndSource tile;
+    Border tileRoot;
+    TextBlock tileWeekly, tileTotal, tileLabel;
+    Grid tileGrid;
+    Canvas tileIcon;
+    System.Windows.Shapes.Path tileArc;
+    SolidColorBrush tileInk, tileAccent, tileMuted, tileHighlight;
+    RectPx tileBounds;
+    string layoutKey;
+    int layoutVersion, checks;
+    bool lightBar;
+    System.Windows.Forms.ToolStripMenuItem swapSurface;
+    static bool LightTaskbar()
+    {
+        try
+        {
+            return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0)) != 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    static SolidColorBrush StripColor(string hex)
+    {
+        return (SolidColorBrush)new BrushConverter().ConvertFromString(hex);
+    }
+
+    static TextBlock TileLine(Grid grid, int col, int row, Brush color, bool bold)
+    {
+        var text = new TextBlock
+        {
+            Foreground = color,
+            FontSize = 12,
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+            FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        System.Windows.Documents.Typography.SetNumeralAlignment(text, FontNumeralAlignment.Tabular);
+        var fit = new Viewbox
+        {
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = bold ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = text
+        };
+        Grid.SetRow(fit, row);
+        Grid.SetColumn(fit, col);
+        grid.Children.Add(fit);
+        return text;
+    }
+
+    void BuildTile(bool light)
+    {
+        lightBar = light;
+        tileInk = StripColor(light ? "#121821" : "#FFFFFF");
+        tileMuted = StripColor(light ? "#35404B" : "#E0E7EE");
+        tileAccent = StripColor(light ? "#00735F" : "#7BE8CF");
+        tileHighlight = new SolidColorBrush(light ? Colors.Black : Colors.White)
+        {
+            Opacity = .009
+        };
+        tileRoot = new Border
+        {
+            Background = tileHighlight,
+            CornerRadius = new CornerRadius(6),
+            Cursor = Cursors.Hand,
+            Padding = new Thickness(3, 1, 3, 1),
+            UseLayoutRounding = true,
+            SnapsToDevicePixels = true
+        };
+        TextOptions.SetTextFormattingMode(tileRoot, TextFormattingMode.Display);
+        var grid = tileGrid = new Grid
+        {
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        tileRoot.Child = grid;
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17) });
+        var logo = tileIcon = new Canvas
+        {
+            Width = 16,
+            Height = 16,
+            Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetRowSpan(logo, 2);
+        grid.Children.Add(logo);
+        logo.Children.Add(new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Stroke = tileMuted, Opacity = .30, StrokeThickness = 1.8 });
+        tileArc = new System.Windows.Shapes.Path
+        {
+            Stroke = tileAccent,
+            StrokeThickness = 1.9,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+        logo.Children.Add(tileArc);
+        logo.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M4 8H6L7.5 5.5 9.5 10.5 11 8H12"), Stroke = tileInk, StrokeThickness = 1.15, StrokeLineJoin = PenLineJoin.Round });
+        tileLabel = TileLine(grid, 1, 0, tileMuted, false);
+        Grid.SetColumnSpan((Viewbox)tileLabel.Parent, 2);
+        TileLine(grid, 1, 1, tileMuted, false).Text = "累计";
+        tileWeekly = TileLine(grid, 2, 0, tileInk, true);
+        tileTotal = TileLine(grid, 2, 1, tileInk, true);
+        tileRoot.MouseEnter += (s, e) =>
+        {
+            Ease(tileHighlight, Brush.OpacityProperty, .095, 135);
+            fold.Stop();
+        };
+        tileRoot.MouseLeave += (s, e) =>
+        {
+            Ease(tileHighlight, Brush.OpacityProperty, .009, 160);
+            CheckLeave();
+        };
+        tileRoot.MouseLeftButtonDown += (s, e) =>
+        {
+            e.Handled = true;
+            Ease(tileHighlight, Brush.OpacityProperty, .18, 70);
+        };
+        tileRoot.MouseLeftButtonUp += (s, e) =>
+        {
+            e.Handled = true;
+            Ease(tileHighlight, Brush.OpacityProperty, .095, 130);
+            TogglePanel();
+        };
+        tileRoot.MouseRightButtonUp += (s, e) =>
+        {
+            e.Handled = true;
+            OpenStripPanel(true);
+        };
+        ToolTipService.SetInitialShowDelay(tileRoot, 540);
+        ToolTipService.SetPlacement(tileRoot, System.Windows.Controls.Primitives.PlacementMode.Top);
+        PaintTile();
+    }
+
+    void SizeTile(double width)
+    {
+        tileIcon.Visibility = width >= 106 ? Visibility.Visible : Visibility.Collapsed;
+        tileLabel.Text = width >= 81 ? "周剩余" : "周余";
+        tileGrid.ColumnDefinitions[1].Width = new GridLength(27);
+        ((Viewbox)tileWeekly.Parent).Margin = new Thickness(width >= 81 ? 12 : 0, 0, 0, 0);
+    }
+
+    void PaintTile()
+    {
+        if (tileRoot == null)
+            return;
+        bool weekly = quota != null && quota.End > DateTime.Now && quota.Label == "周额度剩余";
+        bool stale = failed || weekly && (DateTime.Now - quota.At).TotalMinutes > 2;
+        string pct = weekly ? (stale ? "~" : "") + quota.Left.ToString("0.#") + "%" : "—";
+        long total = rows.Sum(r => Math.Max(0L, r.Total));
+        string value = last == DateTime.MinValue ? "—" : (error.Length > 0 ? "~" : "") + N(total);
+        var warning = stale || weekly && quota.Left < 15;
+        tileWeekly.Foreground = warning ? StripColor(lightBar ? "#8E4106" : "#FFD18D") : tileInk;
+        if (tileWeekly.Text != pct || tileArc.Data == null)
+        {
+            double a = weekly ? Math.Min(.99999, quota.Left / 100) * Math.PI * 2 : 0;
+            var path = new StreamGeometry();
+            if (a > 0)
+                using (var ctx = path.Open())
+                {
+                    ctx.BeginFigure(new Point(8, 1), false, false);
+                    ctx.ArcTo(new Point(8 + 7 * Math.Sin(a), 8 - 7 * Math.Cos(a)), new Size(7, 7), 0, a > Math.PI, SweepDirection.Clockwise, true, false);
+                }
+
+            path.Freeze();
+            tileArc.Data = path;
+            tileWeekly.Text = pct;
+        }
+
+        tileTotal.Text = value;
+        string note = "Codex  ·  周剩余额度 " + pct + (weekly ? "  ·  " + quota.Reset : "") + "\n累计 " + (last == DateTime.MinValue ? "读取中" : Exact(total) + " tokens");
+        int unknown = rows.Count(r => r.Total < 0);
+        if (unknown > 0)
+            note += "  ·  " + unknown + " 条未计入";
+        if (stale || error.Length > 0)
+            note += "\n数据更新中，暂时显示上次读数";
+        tileRoot.ToolTip = note + "\n单击查看明细，右键打开设置";
+        if (tray != null)
+            tray.Text = "Codex  ·  周余 " + pct + "  ·  累计 " + value;
+    }
+
+    void RemoveTile()
+    {
+        var old = tile;
+        tile = null;
+        tileRoot = null;
+        layoutKey = null;
+        if (old != null && !old.IsDisposed)
+            old.Dispose();
+    }
+
+    static IntPtr NoActivate(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x21)
+        {
+            handled = true;
+            return new IntPtr(3);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    async void DockTile()
+    {
+        if (measuring || !UseStrip || quitting)
+            return;
+        measuring = true;
+        int version = layoutVersion;
+        try
+        {
+            var shell = StripLayout.Shell();
+            if (shell == IntPtr.Zero || StripLayout.Box(shell).IsEmpty)
+            {
+                RemoveTile();
+                return;
+            }
+
+            if (tile != null && (tile.IsDisposed || StripLayout.GetParent(tile.Handle) != shell))
+                RemoveTile();
+            string key = StripLayout.LayoutKey(shell);
+            if (layoutKey == key && ++checks < 15)
+                return;
+            checks = 0;
+            var next = await Task.Run(() => StripLayout.Slot(shell));
+            if (!UseStrip || quitting || version != layoutVersion || StripLayout.Shell() != shell)
+                return;
+            if (next.IsEmpty)
+            {
+                RemoveTile();
+                layoutKey = key;
+                return;
+            }
+
+            double scale = StripLayout.GetDpiForWindow(shell) / 96.0;
+            bool light = LightTaskbar();
+            if (tile != null && light != lightBar)
+                RemoveTile();
+            if (tile == null)
+            {
+                BuildTile(light);
+                SizeTile(next.Width / scale);
+                tile = StripLayout.Create(shell, next, tileRoot);
+                tile.AddHook(NoActivate);
+            }
+            else
+            {
+                SizeTile(next.Width / scale);
+                if (StripLayout.Box(tile.Handle) != next)
+                    StripLayout.Place(tile.Handle, shell, next);
+            }
+
+            tileBounds = next;
+            layoutKey = key;
+        }
+        catch (Exception)
+        {
+            RemoveTile();
+        }
+        finally
+        {
+            measuring = false;
+        }
+    }
+
+    void PositionPanel()
+    {
+        var area = SystemParameters.WorkArea;
+        double dpi = StripLayout.GetDpiForWindow(StripLayout.Shell()) / 96.0;
+        double x = tileBounds.IsEmpty || dpi <= 0 ? area.Right - 12 : (tileBounds.Left + tileBounds.Width / 2) / dpi;
+        Left = Bound(x - W / 2, area.Left + 4, area.Right - W - 4);
+        Top = Math.Max(area.Top, area.Bottom - H - 6);
+    }
+
+    void TogglePanel()
+    {
+        if (!UseStrip || quitting)
+            return;
+        if (IsVisible)
+            HideMeter();
+        else
+            OpenStripPanel(false);
+    }
+
+    void OpenStripPanel(bool settings)
+    {
+        if (!UseStrip || quitting)
+            return;
+        open.Stop();
+        fold.Stop();
+        initial = false;
+        manualFold = false;
+        bool wasHidden = !IsVisible;
+        if (mini)
+        {
+            mini = false;
+            Settle();
+        }
+
+        if (WindowState != WindowState.Normal)
+            WindowState = WindowState.Normal;
+        PositionPanel();
+        if (wasHidden)
+        {
+            Show();
+            if (motion)
+            {
+                var tr = new TranslateTransform(0, 7);
+                host.RenderTransform = tr;
+                Ease(tr, TranslateTransform.YProperty, 0, 185);
+                host.Opacity = .6;
+                Ease(host, OpacityProperty, 1, 150);
+            }
+        }
+
+        if (Opacity > 0)
+            Activate();
+        if (settings)
+            ToggleSettings(true);
+        WatchDesktop();
+        Refresh(false);
+        CheckLeave();
+    }
+
+    void SurfaceLabels()
+    {
+        if (tray == null)
+            return;
+        menu.Items[0].Text = stripMode ? "显示用量面板" : "显示悬浮窗";
+        menu.Items[1].Text = stripMode ? "收起面板" : "收至托盘";
+        menu.Items[2].Text = "用量监控设置";
+        swapSurface.Text = stripMode ? "切回桌面悬浮窗" : "在任务栏显示用量";
+        if (!stripMode)
+            tray.Text = "Codex 用量监控 · 单击显示，右键管理";
+        CloseHint();
+    }
+
+    void SetSurface(bool dock)
+    {
+        if (testing || quitting || sliding || stripMode == dock)
+            return;
+        if (settingsOpen)
+            ToggleSettings(false);
+        open.Stop();
+        fold.Stop();
+        StopDesktopWatch();
+        if (dock)
+        {
+            savedX = Left + anchorX;
+            savedY = Top + anchorY;
+        }
+
+        stripMode = dock;
+        layoutVersion++;
+        SurfaceLabels();
+        ShowInTaskbar = !stripMode && onTaskbar;
+        if (dock)
+        {
+            Hide();
+            mini = false;
+            Settle();
+            DockTile();
+            layoutTimer.Start();
+        }
+        else
+        {
+            layoutTimer.Stop();
+            RemoveTile();
+            host.BeginAnimation(OpacityProperty, null);
+            host.Opacity = 1;
+            host.RenderTransform = Transform.Identity;
+            mini = true;
+            manualFold = true;
+            Place(savedX, savedY);
+            Settle();
+            if (!IsVisible)
+                Show();
+        }
+
+        Save();
+    }
+
+    void StartSurface()
+    {
+        stripReady = true;
+        SurfaceLabels();
+        layoutTimer.Tick += (o, e) => DockTile();
+        Closed += (o, e) =>
+        {
+            stripReady = false;
+            layoutVersion++;
+            layoutTimer.Stop();
+            RemoveTile();
+        };
+        if (UseStrip)
+        {
+            ShowInTaskbar = false;
+            mini = false;
+            Settle();
+            DockTile();
+            layoutTimer.Start();
+        }
+        else
+            Show();
+        Refresh(true);
+        tick.Start();
+        CheckLeave();
+    }
+}
