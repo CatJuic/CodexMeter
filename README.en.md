@@ -72,3 +72,7 @@ The first command builds the English edition in `build\en` and the second builds
 **Source available. Free for individuals and companies to use at work. No resale or paid packaging.** You may modify and share the software free of charge under the [license](LICENSE). Selling copies or modified versions, bundling with paid products, or selling access as a service requires written permission. These terms restrict resale and fall outside the OSI Open Source Definition.
 
 Codex Meter is an independent tool by CatJuic. It is unaffiliated with OpenAI.
+
+## Support the author
+
+If these tools save you time, you can [leave a voluntary tip via WeChat](https://github.com/CatJuic/CodexMeter/blob/main/SUPPORT.md). All features remain free.

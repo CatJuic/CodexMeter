@@ -4,7 +4,7 @@
 
 在 Windows 任务栏看 **本周还剩多少额度**，点一下就能看 **哪些置顶会话用掉了多少 Token**。也可以切换成桌面悬浮窗。
 
-[**下载 Windows x64 版**](https://github.com/CatJuic/CodexMeter/releases/download/v1.2.0/CodexMeter-v1.2.0-win-x64.zip)　·　[图文教程](docs/guide.md)　·　[更新日志](CHANGELOG.md)　·　[所有版本](https://github.com/CatJuic/CodexMeter/releases)　·　[使用许可](LICENSE)
+[**下载 Windows x64 版**](https://raw.githubusercontent.com/CatJuic/CodexMeter/f9d8eff374af7eda689b6dc7ed2cad723092686a/v1.2.0/CodexMeter-v1.2.0-win-x64.zip)　·　[图文教程](docs/guide.md)　·　[更新日志](CHANGELOG.md)　·　[所有版本](https://github.com/CatJuic/CodexMeter/releases)　·　[使用许可](LICENSE)
 
 <p>
   <img src="docs/taskbar.png" width="116" alt="任务栏中显示周剩余 76% 和累计 1.65 亿">
@@ -20,7 +20,7 @@
 2. 下载上方的 `CodexMeter-v1.2.0-win-x64.zip`，完整解压到自己有写入权限的固定文件夹。
 3. 双击 `CodexMeter.exe`。默认只在主任务栏空位显示两行用量。单击看明细，右键打开设置。任务栏太挤时，请在时钟旁的 **∧** 里找监控图标。
 
-无需填写 API Key。本版未做代码签名，请从本仓库的[发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.2.0)核对 SHA-256。下载包附中文离线教程。
+无需填写 API Key。本版未做代码签名，请从本仓库的[校验文件](https://raw.githubusercontent.com/CatJuic/CodexMeter/f9d8eff374af7eda689b6dc7ed2cad723092686a/v1.2.0/SHA256SUMS.txt)核对 SHA-256。下载包附中文离线教程。
 
 ## 看懂面板
 
@@ -76,3 +76,7 @@ build.cmd en test
 **源码公开，免费使用，禁止转卖或包装收费。** 个人和公司都可以免费用于工作，包括商业项目。允许按[许可协议](LICENSE)免费修改和分享。未经书面许可，禁止出售原版或修改版、捆绑收费、包装为付费服务。此许可含转售限制，不属于 OSI 定义的开源许可。
 
 Codex Meter 是 CatJuic 发布的独立第三方工具，与 OpenAI 无隶属关系。
+
+## 支持作者
+
+如果这个工具帮你省了时间，欢迎[用微信赞赏作者](https://github.com/CatJuic/CodexMeter/blob/main/SUPPORT.md)，也可以点个 Star。赞赏完全自愿，所有功能都可以免费使用。

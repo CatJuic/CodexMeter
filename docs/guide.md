@@ -11,11 +11,11 @@ Windows 11 x64 · v1.2.0 · 中文便携版
 ## 01　下载与启动
 
 1. 在同一个 Windows 用户下安装并登录 Codex 桌面应用，至少打开一次本地会话。要分别看到几个项目的用量，可以把这些项目的常用会话逐一置顶。
-2. 打开 [GitHub 发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.2.0)，在附件里选 **CodexMeter-v1.2.0-win-x64.zip**。标有 Source code 的压缩包供开发者编译使用。
+2. [下载 CodexMeter-v1.2.0-win-x64.zip](https://raw.githubusercontent.com/CatJuic/CodexMeter/f9d8eff374af7eda689b6dc7ed2cad723092686a/v1.2.0/CodexMeter-v1.2.0-win-x64.zip)。GitHub 上的 Source code 压缩包供开发者编译使用。
 3. 右键压缩包，选择「全部解压」。选择自己有写入权限、以后也不会随便移动的独立文件夹。直接在压缩包中运行可能会丢失设置。
 4. 双击 **CodexMeter.exe**。正常情况下无需管理员权限，也不用向监控输入密码或 API Key。首次运行默认显示任务栏读数，开机自启动默认关闭。
 
-本版没有数字签名。请核对下载来源和发行页公布的 SHA-256。如果需要校验，在压缩包所在文件夹打开 PowerShell，运行以下命令，将 Hash 一栏与发行页逐位比较。如不一致，请停止运行并重新下载。
+本版没有数字签名。请核对下载来源和[SHA-256 校验文件](https://raw.githubusercontent.com/CatJuic/CodexMeter/f9d8eff374af7eda689b6dc7ed2cad723092686a/v1.2.0/SHA256SUMS.txt)。如果需要校验，在压缩包所在文件夹打开 PowerShell，运行以下命令，将 Hash 一栏与发行页逐位比较。如不一致，请停止运行并重新下载。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.2.0-win-x64.zip
@@ -101,4 +101,4 @@ Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.2.0-win-x64.zip
 
 本工具由 CatJuic 独立发布。个人和公司均可免费用于工作。可按许可免费修改、分享。未经授权不得转卖原版或修改版、打包收费或做成收费服务。完整条款见随包 LICENSE.txt 和[仓库许可协议](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE)。
 
-[更新日志](https://github.com/CatJuic/CodexMeter/blob/v1.2.0/CHANGELOG.md) · [查看源码](https://github.com/CatJuic/CodexMeter) · [下载其他版本](https://github.com/CatJuic/CodexMeter/releases)
+[更新日志](https://github.com/CatJuic/CodexMeter/blob/main/CHANGELOG.md) · [查看源码](https://github.com/CatJuic/CodexMeter) · [下载其他版本](https://github.com/CatJuic/CodexMeter/releases)
