@@ -1,20 +1,24 @@
 # Codex Meter 使用教程
 
-Windows 11 x64 · v1.1.0 · 中文便携版
+Windows 11 x64 · v1.2.0 · 中文便携版
 
-第一次用，先打开 Codex 桌面版，置顶一条常用会话。运行监控后，单击任务栏上的数字就能查看明细。本文配图全部使用演示数据。
+第一次用，先打开 Codex 桌面版，置顶一条常用会话。运行监控后，单击任务栏上的数字就能查看明细。本文配图全部使用演示数据，部分操作图沿用上一版。
+
+![新版玻璃外观，中间是 Codex Meter](overview.png)
+
+在累计视图切换「默认」「最多」「最少」可调整 Token 排序。周额度提醒阈值可选 10%、15% 或 20%。
 
 ## 01　下载与启动
 
 1. 在同一个 Windows 用户下安装并登录 Codex 桌面应用，至少打开一次本地会话。要分别看到几个项目的用量，可以把这些项目的常用会话逐一置顶。
-2. 打开 [GitHub 发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.1.0)，在附件里选 **CodexMeter-v1.1.0-win-x64.zip**。标有 Source code 的压缩包供开发者编译使用。
+2. 打开 [GitHub 发行页](https://github.com/CatJuic/CodexMeter/releases/tag/v1.2.0)，在附件里选 **CodexMeter-v1.2.0-win-x64.zip**。标有 Source code 的压缩包供开发者编译使用。
 3. 右键压缩包，选择「全部解压」。选择自己有写入权限、以后也不会随便移动的独立文件夹。直接在压缩包中运行可能会丢失设置。
 4. 双击 **CodexMeter.exe**。正常情况下无需管理员权限，也不用向监控输入密码或 API Key。首次运行默认显示任务栏读数，开机自启动默认关闭。
 
 本版没有数字签名。请核对下载来源和发行页公布的 SHA-256。如果需要校验，在压缩包所在文件夹打开 PowerShell，运行以下命令，将 Hash 一栏与发行页逐位比较。如不一致，请停止运行并重新下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.1.0-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.2.0-win-x64.zip
 ```
 
 ## 02　选择任务栏位置
@@ -62,11 +66,11 @@ Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.1.0-win-x64.zip
 - 展开后点击桌面空白处可立即收起。关闭顶部「自动收起」后，移开鼠标也能保持展开。
 - 面板顶部的图钉控制窗口是否置顶。会话是否置顶需要在 Codex 中调整。
 
-<img src="settings.png" width="366" alt="设置页中的六种主题、任务栏位置选择和开机自启动开关">
+<img src="settings.png" width="366" alt="旧版设置示例中的主题、任务栏位置选择和开机自启动开关">
 
 在顶部点滑杆图标，或右键任务栏读数进入设置。点设置标题右边的勾返回。屏幕较小时，可在设置区向下滚动。
 
-- **主题与动画**有六套配色。打开「减少动态效果」可减弱过渡动画。「移开后收起」可选 0.6、1.2 或 2.5 秒。
+- **主题与动画**可选十二套彩色主题或磨砂玻璃，透明度与磨砂强度可分别调节。打开「减少动态效果」可减弱过渡动画。「移开后收起」可选 0.6、1.2 或 2.5 秒。
 - **开机自启动**开启后，在当前用户的 Windows 启动目录创建一个名为「Codex 用量监控」的快捷方式。下次登录直接显示任务栏读数，即使之前使用悬浮窗也不会弹窗。关闭只影响下次登录。
 - **点 × 收起面板**或**点 × 收至系统托盘**默认开启。关闭这个选项后，点 × 会退出监控。桌面模式可另外选择是否显示普通任务栏图标。
 
@@ -97,4 +101,4 @@ Get-FileHash -Algorithm SHA256 .\CodexMeter-v1.1.0-win-x64.zip
 
 本工具由 CatJuic 独立发布。个人和公司均可免费用于工作。可按许可免费修改、分享。未经授权不得转卖原版或修改版、打包收费或做成收费服务。完整条款见随包 LICENSE.txt 和[仓库许可协议](https://github.com/CatJuic/CodexMeter/blob/main/LICENSE)。
 
-[更新日志](https://github.com/CatJuic/CodexMeter/blob/v1.1.0/CHANGELOG.md) · [查看源码](https://github.com/CatJuic/CodexMeter) · [下载其他版本](https://github.com/CatJuic/CodexMeter/releases)
+[更新日志](https://github.com/CatJuic/CodexMeter/blob/v1.2.0/CHANGELOG.md) · [查看源码](https://github.com/CatJuic/CodexMeter) · [下载其他版本](https://github.com/CatJuic/CodexMeter/releases)

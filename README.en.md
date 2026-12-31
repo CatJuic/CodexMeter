@@ -1,5 +1,7 @@
 # Codex Meter
 
+This page covers the English edition v1.1.0. [Chinese edition v1.2.0](README.md) adds adjustable frosted glass and token ranking.
+
 [简体中文](README.md) · **English**
 
 See how much weekly Codex quota you have left in the Windows taskbar. Click the numbers to compare token usage across pinned conversations, or switch to a compact floating widget.

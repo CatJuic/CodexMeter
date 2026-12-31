@@ -2,6 +2,13 @@
 
 **简体中文** · [English](CHANGELOG.en.md) · [使用教程](docs/guide.md)
 
+## [v1.2.0](https://github.com/CatJuic/CodexMeter/releases/tag/v1.2.0) · 2026-12-31
+
+- 中文版新增磨砂玻璃、独立的透明度和磨砂调节，按面板统一文字明暗。
+- 优化久置后首次展开和周额度圆环边缘。支持 10%、15%、20% 周额度提醒阈值。
+- 累计 Token 可以按默认、最多和最少排序。
+- 从系统托盘退出旧版，先备份 position.txt 和 usage-history.json，再在原目录替换中文程序。英文版保留在 v1.1.0。
+
 ## [v1.1.0](https://github.com/CatJuic/CodexMeter/releases/tag/v1.1.0) · 2026-12-29
 
 ### 任务栏位置与间距
